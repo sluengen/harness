@@ -74,5 +74,10 @@ paths:
   # test_files: "*.test.ts, *.spec.ts"
   # design_system: design/      # where this repo's design system lives
   # ui_source: src/             # the UI source root the design rule binds to
+  # release_list: <path>        # optional: the list this repo keeps of features
+  #                             # shipped switched off; its format and its rules
+  #                             # are the repo's own. Declaring it makes `/propose`
+  #                             # ask whether a breakdown ships switched off, and
+  #                             # makes an umbrella's close-out file the release.
 env:
   file: .env

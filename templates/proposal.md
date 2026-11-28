@@ -72,6 +72,8 @@ The change specs this proposal would spawn once accepted, each declared separabl
 
 Each item also names the code it shares with another item and what its removals leave with no caller, and restates in full every cross-cutting rule from the Recommendation that binds it (`authoring` → *Proposal spec*).
 
+**Where `harness.yaml` declares `paths.release_list`**, say here whether the feature ships switched off until the whole breakdown has landed, and write the answer down either way. Where it does, item 1 puts the feature's entry on that list and names the entry, so the first screen lands behind the switch. State the repo's rule for work behind the switch in the Recommendation as a cross-cutting rule, so every item it binds restates it under the clause above. Releasing the feature is not an item: the umbrella's close-out files it once everything else has landed (`/build` → *Close out an umbrella*). Where the repo declares no list, leave this out.
+
 1. {change} — {one-line scope} · shares {operand} with item {N} | shares none · orphans {what, deleted by which item} | none · `assurance:{level}` · {separable | sequential with N}
 2. {change} — {one-line scope} · shares {operand} with item {N} | shares none · orphans {what, deleted by which item} | none · `assurance:{level}` · {separable | sequential with N}
 
