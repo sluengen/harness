@@ -23,11 +23,12 @@ Verify every ticket's live state this run; never trust a prior drain. Where a so
 
 ## Pile one — held tickets, one at a time
 
-Pull every open ticket carrying the `input` label **and** assigned to the operator, through `tracker`'s `held` operation. Both conditions: the label alone sweeps in tickets nobody holds, and the assignment alone drags hands-on errands into a question-and-answer pass they do not fit.
+Pull every open ticket carrying the `input` label **and** assigned to a human, whoever that is, through `tracker`'s `held` operation, and show who holds each. Both conditions: the label alone sweeps in tickets nobody holds, and the `input` label is what keeps hands-on errands out of a question-and-answer pass they do not fit. The holder need not be the operator running the drain: a hold a second contributor placed on themselves is one the operator can answer too, and a pile scoped to the operator's own assignment never shows it (calibrate CAL-2759 and CAL-2764, 2026-11-15, and again on 2026-12-01).
 
-Present each in turn — the ticket, the question its latest comments actually ask, and the context an answer needs. Read the thread rather than the label: where it shows the question was already answered, say so instead of re-asking.
+Ask each in turn as one question: the ticket, who holds it, the question its latest comments actually ask, and the context an answer needs. Offer the ticket's own options as the answers, the one you recommend first with the reason for it, and a skip that leaves the hold in place, so the operator answers by picking. Where the host has a question tool (`AskUserQuestion` on Claude Code), ask through it. Questions on one ticket whose answers depend on each other may go in one prompt; questions on different tickets never do. Read the thread rather than the label: where it shows the question was already answered, say so instead of re-asking.
 
-- **Answerable from the ticket alone.** Capture the operator's call, write it into the change spec, and release the hold. *Released* is `work-discovery` → *Return path*, which owns all three parts and is not restated here.
+- **Answerable from the ticket alone.** Capture the operator's call and release the ticket as `work-discovery` → *Return path* says. That section owns every step a release takes, the three parts of *Released* and the ones an answer can call for beyond them, and none of them is restated here.
+- **Skipped.** The hold stays exactly as it was, and the ticket comes back on the next drain.
 - **Needs the operator to go do something first** — a credential, a piece of infrastructure. Skip it; it stays held. It clears by doing the thing, then answering.
 - **Released but still not wholly actionable.** The answer did not fully resolve it, so it is re-deferred through the ordinary actionability judgment, never left half-cleared.
 
