@@ -425,11 +425,10 @@ anyone reads the ledger, the scratchpad that path names is gone.
 
 > **`-F` reads `@<path>` as a file; `-f` sends the string verbatim.** One
 > character between them, and `gh` exits **0** either way, so nothing surfaces
-> the mistake at the call site. #450's comment `5601650321` is the live
-> instance: its body is the literal path, to a scratchpad belonging to a
-> session that no longer exists, and the entry it was meant to carry is
+> the mistake at the call site. It has happened here: a ledger comment was
+> posted whose body was the literal path, to a scratchpad belonging to a
+> session that no longer exists, and the entry it was meant to carry was
 > unrecoverable.
-> It is left in place as the record.
 >
 > The trap applies to every `-F body=@` form in this file — `create`,
 > `comment`, `hold` — but it costs most here. A ticket body posted wrongly is
