@@ -58,7 +58,7 @@ board nobody can read; attempting costs one call.
 | `park` | the `comment` POST above, then `gh api -X POST repos/<owner>/<name>/labels -f name=parked` where the label is missing, then `gh api -X POST repos/<owner>/<name>/issues/<n>/labels -f 'labels[]=parked'`, then a read-back |
 | `unpark` | `gh api -X DELETE repos/<owner>/<name>/issues/<n>/labels/parked`, then a read-back |
 | `parked` | `gh api 'repos/<owner>/<name>/issues?state=open&labels=parked&assignee=none&per_page=100'`, then the events call under *`park`, `unpark` and `parked`* below, which is already REST |
-| `close` | `gh api -X PATCH repos/<owner>/<name>/issues/<n> -f state=closed` |
+| `close` | `gh api -X PATCH repos/<owner>/<name>/issues/<n> -f state=closed -f state_reason=completed` for Done; `-f state_reason=not_planned` for Canceled |
 | dependencies | the `dependencies/blocked_by` and `dependencies/blocking` calls below — already REST |
 
 Three differences from the `gh issue` forms. REST `/issues` **returns pull requests as well as issues**, so filter `select(.pull_request == null)`. The REST `assignee` parameter takes a login, the literal `none`, or `*` for any assignee; there is no `@me`. And **adding a label is its own `POST .../labels` endpoint** — a `PATCH` carrying `labels[]` replaces the whole set and silently drops the assurance label, which is an incomplete filing you inflicted on yourself.
@@ -353,6 +353,10 @@ Moving Status to Done is the board-side transition; closing the issue itself is 
 ```bash
 gh issue close <number> --repo <owner>/<name> --comment "<merge or PR link>"
 ```
+
+A ticket closed as **Canceled** — declined, absorbed or superseded — takes
+`--reason "not planned"` and a comment giving the reason. Without it GitHub
+records the close as *completed*, and the declined ticket reads as shipped work.
 
 A merged PR naming the issue (`Fixes #<n>`, or the bare id in a branch, title, body or commit) closes it automatically — so name an id only when the PR actually completes that ticket (`tracker` sync rule 6).
 
