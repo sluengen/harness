@@ -6574,6 +6574,19 @@ Held by direct review and the builder's runs (ADR 0019): the criteria are about 
 
 The test is whether a call that used to complete now blocks, or the reverse. `/drain` keeps its name, its arguments and its refusals, and the release steps are conditional on what the operator answers. The counter-argument for major is that the same invocation now surfaces, and on an answer unassigns, tickets held by people other than the operator, and that *Close on a no* gives a release a second ending. Neither is refused or licensed by anything that was not before: each acts only on an answer the operator gives at the keyboard, and the operator could already answer and clear any ticket by hand. `tracker`'s `held` changes its GitHub output shape, and `/drain` is the one skill in the plugin that calls it. `origin/main` stands at `37.8.0`, and `/build` step 7 raised the four homes in `scripts/plugin-version.js`'s `CANDIDATES` to `37.9.0`, which this review keeps.
 
+### #836: a declined ticket closes as Canceled, as built
+
+`simple`. Skill and transport-reference text only, with no code and no test.
+
+- `skills/work-discovery/SKILL.md` → *Return path*, the **Close on a no** bullet. An answer that the work should not happen closes the ticket as Canceled through `tracker`'s `close`, with the reason in a comment, instead of releasing it. The bullet adds that a ticket closed as Done reads on the board as delivered work.
+- `skills/tracker/references/github.md`, the REST fallback table's `close` row. The `PATCH …/issues/<n> -f state=closed` call now carries `-f state_reason=completed` for Done and `-f state_reason=not_planned` for Canceled.
+- The same file, *Closing an issue*. A new paragraph after the `gh issue close` recipe: a ticket closed as Canceled, whether declined, absorbed or superseded, takes `--reason "not planned"` and a comment giving the reason, because without it GitHub records the close as *completed*. The `gh issue close` example itself is unchanged and stays the Done form.
+- `skills/tracker/references/linear.md`, after the *Move an issue's status* recipe. One sentence maps `close` onto that move: to the `completed` state for Done and to the `canceled` state for Canceled. Both state types were already resolvable from the states table, so AC-3 resolved by changing the file.
+
+Held by direct review (ADR 0019): the criteria are about prose and recipes, and law 2's subject is code. The review read `gh issue close --help` on this host, which lists `--reason {completed|not planned|duplicate}`, and the REST spelling `not_planned` is the one `github.md`'s sub-issue read already names under *So is the hierarchy*. **Not measured:** no ticket was closed with either new form during the build or the review. On GitHub the board's Status field has no Canceled option, so the issue's `state_reason` is the only place a GitHub close records Canceled; the board's columns belong to the repo owner, and this change leaves them alone.
+
+**Version class.** The test is whether a call that used to complete now blocks, or the reverse. `tracker`'s `close` keeps its name and gains no refusal, and `work-discovery` names which of two existing ticket states its close reaches. The counter-argument for major is that a decline which used to land as *completed* now lands as *not planned*, which a consumer reading `state_reason` sees differently. That changes a recorded value; no call that completed now blocks, and none that blocked now completes. `origin/main` stands at `37.8.0` and `scripts/plugin-version.js` reported `already-ahead` at `37.9.0` for this cycle, which this review keeps.
+
 ## Cross-references
 
 - `specs/harness-assumptions.md` — one row per hook, script, skill and agent: what it assumes the model cannot do, and the test that would retire it. Read at every model or host release.
