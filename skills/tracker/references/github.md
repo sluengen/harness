@@ -54,14 +54,14 @@ board nobody can read; attempting costs one call.
 | `create` | `gh api -X POST repos/<owner>/<name>/issues -f title=... -F body=@<path> -f 'labels[]=assurance:<level>'` |
 | `comment` | `gh api -X POST repos/<owner>/<name>/issues/<n>/comments -F body=@<path>` |
 | `hold` | the `comment` POST above, then `gh api -X POST repos/<owner>/<name>/issues/<n>/labels -f 'labels[]=<input\|operator>'`, then `gh api -X POST repos/<owner>/<name>/issues/<n>/assignees -f 'assignees[]=<login>'`, then a read-back |
-| `queue` / `held` | `gh api 'repos/<owner>/<name>/issues?state=open&labels=<label>&assignee=<login\|none>&per_page=100'` |
+| `queue` / `held` | `gh api 'repos/<owner>/<name>/issues?state=open&labels=<label>&assignee=<login\|none\|*>&per_page=100'` — `held` takes `*` |
 | `park` | the `comment` POST above, then `gh api -X POST repos/<owner>/<name>/labels -f name=parked` where the label is missing, then `gh api -X POST repos/<owner>/<name>/issues/<n>/labels -f 'labels[]=parked'`, then a read-back |
 | `unpark` | `gh api -X DELETE repos/<owner>/<name>/issues/<n>/labels/parked`, then a read-back |
 | `parked` | `gh api 'repos/<owner>/<name>/issues?state=open&labels=parked&assignee=none&per_page=100'`, then the events call under *`park`, `unpark` and `parked`* below, which is already REST |
-| `close` | `gh api -X PATCH repos/<owner>/<name>/issues/<n> -f state=closed` |
+| `close` | `gh api -X PATCH repos/<owner>/<name>/issues/<n> -f state=closed -f state_reason=completed` for Done; `-f state_reason=not_planned` for Canceled |
 | dependencies | the `dependencies/blocked_by` and `dependencies/blocking` calls below — already REST |
 
-Three differences from the `gh issue` forms. REST `/issues` **returns pull requests as well as issues**, so filter `select(.pull_request == null)`. The REST `assignee` parameter takes a login or the literal `none`; there is no `@me`. And **adding a label is its own `POST .../labels` endpoint** — a `PATCH` carrying `labels[]` replaces the whole set and silently drops the assurance label, which is an incomplete filing you inflicted on yourself.
+Three differences from the `gh issue` forms. REST `/issues` **returns pull requests as well as issues**, so filter `select(.pull_request == null)`. The REST `assignee` parameter takes a login, the literal `none`, or `*` for any assignee; there is no `@me`. And **adding a label is its own `POST .../labels` endpoint** — a `PATCH` carrying `labels[]` replaces the whole set and silently drops the assurance label, which is an incomplete filing you inflicted on yourself.
 
 **Projects v2 has no REST API at all** — no `repos/{owner}/{repo}/projectsV2`, nothing under the repo scope, by design; the board is GraphQL-only. So on a GraphQL-refused host every `gh project` call fails (often as the unhelpful `unknown owner type`, which is a 403 underneath), and with it **Status, Priority, and therefore `create`'s mandatory placement**. That is not a step to skip quietly: the issue exists and the board does not know about it, which is precisely the item-add-no-status trap arriving by another route. **Report the filing incomplete** — the identifier, the URL, the board operations you ran, and what each returned — and stop. Never report a ticket as placed, queued, or prioritised on the strength of the issue having been created, and never report the board closed on the strength of expecting it to be.
 
@@ -304,12 +304,14 @@ gh issue list --repo <owner>/<name> --state open --limit 100 \
 
 Skip anything with a non-empty `assignees` (a human holds it) or a hold label. Cross-reference the board for Status when the distinction between Todo and In Progress matters.
 
-**The held pile is the same operation with that filter inverted.** Ask for the hold label *and* the operator's own assignment, both conditions, plus the fields a triage read needs (the queue read above returns neither `url` nor `body`):
+**The held pile is the same operation with that filter inverted.** Ask for the hold label *and* a human assignee, whoever it is, both conditions, plus the fields a triage read needs (the queue read above returns neither `url` nor `body`) and the holders' logins, so the drain can say who holds each. `--assignee` takes one login or `@me` and cannot say "anyone", so keep the non-empty `assignees` client-side. `read` is the row count the limit is compared against, before that filter drops anything:
 
 ```bash
 gh issue list --repo <owner>/<name> --state open --limit <n> \
-  --label <input|operator> --assignee @me \
-  --json number,title,url,body,updatedAt
+  --label <input|operator> \
+  --json number,title,url,body,updatedAt,assignees \
+  --jq '{read: length, held: [.[] | select(.assignees | length > 0)
+         | {number, title, url, body, updatedAt, holders: [.assignees[].login]}]}'
 ```
 
 **Give every one of these reads an explicit `--limit`, size it well above the
@@ -351,6 +353,10 @@ Moving Status to Done is the board-side transition; closing the issue itself is 
 ```bash
 gh issue close <number> --repo <owner>/<name> --comment "<merge or PR link>"
 ```
+
+A ticket closed as **Canceled** — declined, absorbed or superseded — takes
+`--reason "not planned"` and a comment giving the reason. Without it GitHub
+records the close as *completed*, and the declined ticket reads as shipped work.
 
 A merged PR naming the issue (`Fixes #<n>`, or the bare id in a branch, title, body or commit) closes it automatically — so name an id only when the PR actually completes that ticket (`tracker` sync rule 6).
 

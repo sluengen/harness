@@ -135,7 +135,14 @@ A held ticket is clearable when the only thing still missing is what the operato
 
 - the resolution written into the ticket's change spec, not left only in a comment thread, so an agent starting the ticket cold finds the answer in what it builds from;
 - the hold label removed;
-- the operator unassigned — assignment is the authoritative skip signal, so a sweep that records an answer without unassigning leaves the ticket held forever.
+- whoever holds it unassigned, the operator or anyone else — assignment is the authoritative skip signal, so a sweep that records an answer without unassigning leaves the ticket held forever.
+
+**An answer can call for more than those three, and the ticket is not released until it is written.** Each step below applies only when the answer calls for it. Together they are what lets the loop pick the ticket up next without another touch:
+
+- **Retitle** a question-shaped title (`[NEEDS CLARIFICATION] …`, `Decide whether …`) as verb + where for the work the answer chose. The title is what a queue read ranks and the first thing a builder reads.
+- **Raise the lane** when the answer adds a contract change or reaches a protected area: put the higher `assurance:` label on, take the old one off, and record the reason in a comment. A lane only goes up (the spine's *Lanes*).
+- **Split off a child** when the answer moves part of the work to a ticket of its own. File it through `tracker`'s `create`, with its queue search and placement, as a child of the ticket's umbrella where it has one, and write the answer into its spec. Then narrow the original's acceptance criteria in its change spec to what stays.
+- **Close on a no.** An answer that the work should not happen closes the ticket as Canceled through `tracker`'s `close`, with the reason in a comment, instead of releasing it. Closed as Done, it reads on the board as delivered work.
 
 A ticket released but still not wholly actionable — the answer supplied did not fully resolve it — is deferred again as *Actionability* above directs, not left half-cleared.
 
