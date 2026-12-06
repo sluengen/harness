@@ -100,7 +100,7 @@ In a consuming repo, rungs 1–3 land in that repo's own code under its own tick
 
 | Decision | Options | Recommended | Who decides |
 |---|---|---|---|
-| May shipped skills cite decision records at all? | Banned with ticket numbers · Allowed as a bare pointer | **Allowed as a bare pointer** ("see decision 0022"). A pointer sends the reader to the history without retelling it. Narrative around the pointer is diary. | Scott |
+| May shipped skills cite decision records? | Banned with ticket numbers · Allowed as a bare pointer | **Banned.** A pointer adds nothing the reader needs. A skill should state the rule and its reason, and an agent changing the rule finds the decision through the commit that introduced it. In a repo that uses the harness, the agent is following the rule, not revising it. One pattern for the check, with no exceptions. | Scott |
 | Which procedure becomes the first script? | The landing step's gate-reuse decision · the drain's write, read back, prune sequence · whatever the review data shows | **Whatever the data shows.** Count which procedure the last 30 review failures and holds cite, then script the top one. The two named are hypotheses, not findings. | Builder, reported to Scott |
 
 ## Breakdown
