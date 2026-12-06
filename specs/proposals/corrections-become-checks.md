@@ -1,6 +1,6 @@
 ---
 proposal: corrections-become-checks
-status: under-decision
+status: accepted
 date: 2026-12-05
 related: [do-less-at-ingestion, vocabulary-not-rules]
 ---
@@ -21,7 +21,7 @@ related: [do-less-at-ingestion, vocabulary-not-rules]
 | Agents add comments freely | A check flags each comment an edit adds, as it is written |
 | Fiddly multi-step procedures are described in prose | The most error-prone one becomes a small script the skill calls |
 
-**What we need from you.** Accept as written. The remaining open decisions are small and have recommended answers.
+**What we need from you.** Nothing: accepted on 2026-12-06 with item 6 added.
 
 ## Settled already
 
@@ -34,6 +34,8 @@ related: [do-less-at-ingestion, vocabulary-not-rules]
 | Is a check for ticket numbers and incident markers "a guard over prose", which principle 2 refuses? | No. Principle 2 refuses guards that try to protect prose changes, which cannot be got right. A grep for a fixed pattern is a check that works. No principle change needed | Scott, 2026-12-05 |
 | Is a lint banning comments worth pursuing for repos that use the harness? | Yes, think it through: how could the harness deliver one? | Scott, 2026-12-05 |
 | How does the comment check reach a repo using the harness? | Both: a warning at write time in every repo, and an opt-in gate check the repo adds to its own gate, sharing one detector. A write-time refusal is out, because a hook refuses only where failure is unrecoverable or silent and consequential | Scott, 2026-12-05 |
+| May shipped skills cite decision records? | No, banned with ticket numbers. A skill states the rule and its reason; an agent changing the rule finds the decision through the commit that introduced it | Scott, 2026-12-06 |
+| Do review findings have to be proven by a run? | Yes, added as breakdown item 6 | Scott, 2026-12-06 |
 
 ## Why
 
@@ -44,7 +46,7 @@ related: [do-less-at-ingestion, vocabulary-not-rules]
 - **Skill and spine prose** (every `SKILL.md` plus `AGENTS.md`): about 49,600 words on 15 October, 54,000 on 5 November and 58,100 on 4 December. Skill references add another 36,400 words.
 - **Ticket and decision numbers:** 55 ticket numbers and 30 decision-record numbers are cited inside shipped skill files. `build` alone has 8 ticket numbers and 14 history phrases ("retired", "burned", "which is why", "in a consuming repo"…). The phrase "measured in a consuming repo" appears 15 times.
 - **Code:** comment lines make up half of `scripts/harness-config.js` (217 of 431 lines), with 26 ticket numbers. Its header spends 40 lines on which earlier readers existed, which tickets found which parser bugs, and why an earlier version of the comment gave a different reason for the file's location. The five hooks are 25–47% comment lines. `harness.yaml` carries ticket numbers in its comments too.
-- **Line counts mislead.** `build/SKILL.md` is 85 lines and 7,800 words, because each "line" is a paragraph. Skill-creator's "under 500 lines" guidance is met on paper and missed in substance.
+- **Line counts mislead.** `skills/build/SKILL.md` is 85 lines and 7,800 words, because each "line" is a paragraph. Skill-creator's "under 500 lines" guidance is met on paper and missed in substance.
 
 **The stale history already costs review cycles.** `engineering` → *A retirement sweeps for every home* exists because "three consecutive tickets spent most of their review budget" chasing a retired sentence through docstrings and comments. The fix then was another rule: sweep harder. The cheaper fix is fewer homes. A sentence that narrates history goes stale on the next change, while a sentence that states the current rule only goes stale when the rule changes.
 
@@ -100,7 +102,6 @@ In a consuming repo, rungs 1–3 land in that repo's own code under its own tick
 
 | Decision | Options | Recommended | Who decides |
 |---|---|---|---|
-| May shipped skills cite decision records? | Banned with ticket numbers · Allowed as a bare pointer | **Banned.** A pointer adds nothing the reader needs. A skill should state the rule and its reason, and an agent changing the rule finds the decision through the commit that introduced it. In a repo that uses the harness, the agent is following the rule, not revising it. One pattern for the check, with no exceptions. | Scott |
 | Which procedure becomes the first script? | The landing step's gate-reuse decision · the drain's write, read back, prune sequence · whatever the review data shows | **Whatever the data shows.** Count which procedure the last 30 review failures and holds cite, then script the top one. The two named are hypotheses, not findings. | Builder, reported to Scott |
 
 ## Breakdown
@@ -110,7 +111,9 @@ In a consuming repo, rungs 1–3 land in that repo's own code under its own tick
 3. **Skill audit against skill-creator.** For each skill, largest first (`build`, `promote`, `authoring`, `tracker`, `work-discovery`), classify its claims the `no-prose` way: restates code or config (delete); mechanically enforceable (send down the ladder, then delete); judgment (keep). Move procedure depth into references where skill-creator's progressive-disclosure guidance says to. Where a cut to judgment prose could change behaviour, run the skill's existing evals with and without the change before landing it. One ticket per skill, filed from this item's first pass. Add a path-scoped rule for `skills/**` that points to skill-creator as the authority on skill shape. *Restates:* the diary rule and skill-creator as the authority. · sequential after 2 (the check must hold first, or the audit's deletions regrow) · orphans none · `assurance:simple` per skill
 4. **The first procedure script.** Measure which procedure the last 30 review failures and holds cite, write that procedure as a small script under `scripts/` (Node, no dependencies, run from the plugin root with `--repo`, like `landing-window.js`), and replace the skill's step-by-step prose with the call and its exit codes. Prove the script's test fails on a recorded past mistake. *Restates:* the ladder. · shares `skills/drain/SKILL.md` with item 1 if the drain sequence wins · orphans the prose it replaces · `assurance:complex` · separable
 
-5. **A comment check, in the hook and in the gate.** One detector, a dependency-free Node script under `scripts/` run from the plugin folder, reports comment lines that a change *adds*, never existing ones. It works from a map of file extension to comment syntax, and passes a comment that carries a keep-list marker: licence text, a tool directive (`eslint-disable`, `noqa`, `type: ignore`, `prettier-ignore`) or an `external:` prefix for behaviour forced by something outside the repo. Doc comments on public interfaces pass in languages where they are lexically distinct (`/** */`, `///`). It has two callers. A `PreToolUse` `Write|Edit` advisory hook computes the edit's added lines and warns with a message that names the fix: rename or extract if the comment says *what*, fix the cause if it defends a workaround, move it to the commit body if it is history. A gate mode takes a commit range and exits non-zero. Harness's own `verify.sh` runs the gate mode, and `/harness:hydrate` offers it to a repo when interviewing for the gate, as one line the repo adds itself. Python docstrings are strings, not comments, so they are out of scope here: item 2's check and review cover them. *Restates:* the ladder and the diary rule. · shares the diary rule's wording with item 2 · orphans none · `assurance:complex` (a new hook and a new hydrate question) · separable
+5. **A comment check, in the hook and in the gate.** One detector, a dependency-free Node script under `scripts/` run from the plugin folder, reports comment lines that a change *adds*, never existing ones. It works from a map of file extension to comment syntax, and passes a comment that carries a keep-list marker: licence text, a tool directive (`eslint-disable`, `noqa`, `type: ignore`, `prettier-ignore`) or an `external:` prefix for behaviour forced by something outside the repo. Doc comments on public interfaces pass in languages where they are lexically distinct (JSDoc blocks, Rust `///`). It has two callers. A `PreToolUse` `Write|Edit` advisory hook computes the edit's added lines and warns with a message that names the fix: rename or extract if the comment says *what*, fix the cause if it defends a workaround, move it to the commit body if it is history. A gate mode takes a commit range and exits non-zero. Harness's own `verify.sh` runs the gate mode, and `/harness:hydrate` offers it to a repo when interviewing for the gate, as one line the repo adds itself. Python docstrings are strings, not comments, so they are out of scope here: item 2's check and review cover them. *Restates:* the ladder and the diary rule. · shares the diary rule's wording with item 2 · orphans none · `assurance:complex` (a new hook and a new hydrate question) · separable
+
+6. **Review findings are proven by a run.** In `review-discipline`, a blocking finding on code carries the command the reviewer ran and the output that shows the failure: a failing test, a repro script, or command output. A finding the reviewer did not run is dropped, including style, naming, structure and risks that need a future change to matter. The finding format becomes what, where, why, how and *proof*. Findings on prose, specs and designs are unchanged, because prose is verified by review or use, not by a run. *Restates:* the ladder (review is the verification rung). · shares `skills/review-discipline/SKILL.md` with item 2 · orphans none · `assurance:simple` · separable
 
 ## Risks
 
@@ -125,7 +128,7 @@ In a consuming repo, rungs 1–3 land in that repo's own code under its own tick
 Read against `f747dba` (main, 2026-12-05).
 
 - Reflection: `skills/promote/SKILL.md` → *After the push* → **Reflect** (lines ~215–221). Close-out reflect: `skills/build/SKILL.md` §close-out step 5. Drain fold: `skills/drain/SKILL.md` outcome table.
-- Counts in *Why*: `wc -w` over `skills/*/SKILL.md` and `AGENTS.md` at `83c3f6f` (≤ 15 Oct), `1108910` (≤ 5 Nov) and `2debc9c` (≤ 4 Dec). Ticket numbers: `grep -o '#[0-9]\{3,4\}' -r skills --include=*.md`. Comment density: `grep -c -E '^\s*(//|#|\*)'` per file under `hooks/` and `scripts/`.
+- Counts in *Why*: `wc -w` over every skill's `SKILL.md` and `AGENTS.md` at `83c3f6f` (≤ 15 Oct), `1108910` (≤ 5 Nov) and `2debc9c` (≤ 4 Dec). Ticket numbers: `grep -o '#[0-9]\{3,4\}' -r skills --include=*.md`. Comment density: `grep -c -E '^\s*(//|#|\*)'` per file under `hooks/` and `scripts/`.
 - Stale-home rule to retire: `skills/engineering/SKILL.md` → *A retirement sweeps for every home of what it retired*, the "docstring is a home" bullet and the "Measured:" paragraph.
 - Hooks: `hooks/hooks.json` registers three `PreToolUse` `Write|Edit` hooks. An advisory reaches Claude Code only inside `hookSpecificOutput.additionalContext` (`tests/unit/test_advisory_hook_delivery_shape.py`). `Edit` carries `old_string` and `new_string`, and `Write` carries `content`, so an edit's added lines can be computed without reading the file. Codex hook compatibility is held by `tests/unit/test_codex_hook_compatibility.py`.
 - Script precedent: `scripts/landing-window.js` and `tests/unit/test_landing_window_script.py`. Shipped JavaScript has no dependencies (`.claude/rules/scripts.md`).
