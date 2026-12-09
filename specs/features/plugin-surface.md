@@ -6601,6 +6601,23 @@ Held by direct review (ADR 0019): the criteria are about prose, and law 2's subj
 
 The test is whether a call that used to complete now blocks, or the reverse. `/propose` keeps its name, its arguments and its refusals, and `authoring` adds one obligation to what a proposal's *Risks* contains. The counter-argument for major is that a capture session that would once have amended a sibling silently must now stop and ask when nobody can approve the call. That stop is not a refusal any harness command issues. The capture ticket is already held with the `operator` label, so the unattended loop never picks it up, and every session that takes it already has an operator to approve the call. `origin/main` and `origin/dev` both stood at `37.9.0`, and `/build` step 7 raised the four homes in `scripts/plugin-version.js`'s `CANDIDATES` to `37.10.0`, which this review keeps.
 
+### #844: a lesson names the rung its fix lands on, and passes a filter before it is recorded, as built
+
+`simple`. Skill and reference text only, with no code and no test.
+
+- `skills/review-discipline/references/improvement-ledger.md`. A new paragraph before the entry's fields is the filter: a lesson is recorded only if it will still hold in six months and would change what a future agent does, and an entry leaves out hashes, versions and counts. The entry still carries three things; the **suggested home** now names the file or surface a fix lands in and its rung. A new section, *The fix-destination ladder*, states the five rungs (structure, static check, test, script, prose), that a correction names the first rung that can hold it, that rung 5 carries one clause on why rungs 1–4 cannot, and that in a consuming repo rungs 1–3 land in that repo's own code under its own ticket. The filter and the ladder are stated here only.
+- `skills/promote/SKILL.md` → *After the push* → **Reflect**. The cause line names the rung its fix belongs on, citing the ladder, and a rung-5 cause line says why rungs 1–4 cannot hold it. The line count stays at three. The train's *Reflect once per train* step defers to this bullet and is unchanged.
+- `skills/build/SKILL.md` → *Close out an umbrella*, step 5 **Reflect on prevention**. The one change that would have stopped a leak names its rung the same way, with the same rung-5 clause.
+- `skills/drain/SKILL.md` → outcome table, the **folded** row. A fold's ticket body names the rung the fix lands on, and a rung-5 fold says why rungs 1–4 cannot hold it. The other rows are unchanged.
+
+The ticket asked for the ladder at three places. The builder recorded one design decision on the ticket: the ladder is written once, in the ledger reference every recorded lesson already passes through, and the three places require the rung and point to it, so the five rungs have one home rather than three that can drift.
+
+Held by direct review (ADR 0019): the criteria are about prose, and law 2's subject is code. The review confirmed that the filter and the five rungs are each stated once under `skills/`, `agents/` and `templates/`, with the three other places pointing to the ladder by name, and that no eval under `skills/*/evals/` asserts the reflection or fold shape the change alters. AC-1's use evidence is one `/promote` reflection the builder wrote against the new *Reflect* text: its cause line names rung 5 and gives the reason that choosing a rung is a judgment about a lesson's content, which no lint, test or script over a ledger entry can make. **Not measured:** the close-out and drain text was not used during the build or the review. The next umbrella close-out that finds a gap and the next attended `/drain` that folds an entry are the first uses.
+
+### The cycle's version class: minor, `37.11.0`
+
+The test is whether a call that used to complete now blocks, or the reverse. No command, argument or refusal reason changes: a reflection, a close-out's prevention line and a fold each carry one more named field, and the filter decides what an agent writes to the ledger, not whether any call completes. `origin/main` and `origin/dev` both stood at `37.10.0`, and `/build` step 7 raised the four homes in `scripts/plugin-version.js`'s `CANDIDATES` to `37.11.0`, which this review keeps.
+
 ## Cross-references
 
 - `specs/harness-assumptions.md` — one row per hook, script, skill and agent: what it assumes the model cannot do, and the test that would retire it. Read at every model or host release.
