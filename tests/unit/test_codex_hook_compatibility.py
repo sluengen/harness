@@ -98,6 +98,7 @@ def test_benign_codex_bash_has_a_clean_empty_pass_through(hook: str, tmp_path) -
         ("prompt-guard.js", "  const input = readStdin();"),
         ("workflow-guard.js", "  const input = readStdin();"),
         ("push-target-guard.js", "  const input = readStdin();"),
+        ("comment-guard.js", "  const input = readStdin();"),
     ],
 )
 def test_codex_exception_paths_fail_open_without_unsupported_output(
@@ -130,3 +131,53 @@ def test_codex_exception_paths_fail_open_without_unsupported_output(
     assert proc.returncode == 0
     assert "fail-open" in proc.stderr
     assert proc.stdout == ""
+
+
+def test_comment_guard_reads_apply_patch_and_returns_codex_context(tmp_path) -> None:
+    """An added file's comment is flagged from the patch text alone."""
+    payload = {
+        "turn_id": "turn-4",
+        "tool_name": "apply_patch",
+        "cwd": str(tmp_path),
+        "tool_input": {
+            "command": "*** Begin Patch\n*** Add File: app.py\n"
+            "+# says what x is\n+x = 1\n*** End Patch"
+        },
+    }
+
+    proc = _run("comment-guard.js", payload, cwd=tmp_path)
+
+    assert proc.returncode == 0, proc.stderr
+    output = json.loads(proc.stdout)
+    assert "COMMENT-GUARD" in output["hookSpecificOutput"]["additionalContext"]
+    assert "continue" not in output
+
+
+@pytest.mark.parametrize(
+    ("hunk", "warns"),
+    [
+        ("@@\n a = 1  # unit: metres\n-b = 2\n+b = 3  # says what b is\n", True),
+        ("@@\n-a = 1  # unit: metres\n+a = 5  # unit: metres\n b = 2\n", False),
+    ],
+)
+def test_comment_guard_reads_an_update_hunk_against_the_file(
+    hunk: str, warns: bool, tmp_path
+) -> None:
+    """An update hunk is applied to the file on disk, so an existing comment is not new."""
+    (tmp_path / "app.py").write_text("a = 1  # unit: metres\nb = 2\n", encoding="utf-8")
+    payload = {
+        "turn_id": "turn-5",
+        "tool_name": "apply_patch",
+        "cwd": str(tmp_path),
+        "tool_input": {
+            "command": "*** Begin Patch\n*** Update File: app.py\n" + hunk + "*** End Patch"
+        },
+    }
+
+    proc = _run("comment-guard.js", payload, cwd=tmp_path)
+
+    assert proc.returncode == 0, proc.stderr
+    if warns:
+        assert "COMMENT-GUARD" in json.loads(proc.stdout)["hookSpecificOutput"]["additionalContext"]
+    else:
+        assert proc.stdout == ""

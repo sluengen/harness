@@ -80,6 +80,15 @@ if ! uv run --extra dev python -c "import xdist" >/dev/null 2>&1; then
   exit "$GATE_UNRUNNABLE_EXIT"
 fi
 
+echo "=== comment check ==="
+comment_rc=0
+node scripts/comment-check.js --repo . -- . ':(exclude)templates/' || comment_rc=$?
+if [ "$comment_rc" -eq 2 ]; then
+  echo "gate precondition failed: the comment check could not resolve the candidate's range (see above), so it has not run" >&2
+  exit "$GATE_UNRUNNABLE_EXIT"
+fi
+[ "$comment_rc" -eq 0 ] || exit "$comment_rc"
+
 echo "=== ruff ==="
 uv run --extra dev ruff check .
 

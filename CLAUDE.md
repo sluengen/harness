@@ -15,7 +15,7 @@ this host alone.
   `/drain` — and the flag would refuse that caller.
   What keeps `/drain` at the keyboard, and `/promote`'s release hop deliberate,
   is the rule in each one's own body, not the flag.
-- **Hooks.** `hooks/hooks.json` registers the five hooks at install; no per-repo
+- **Hooks.** `hooks/hooks.json` registers the six hooks at install; no per-repo
   wiring. Permissions and the unattended authorisations live in
   `settings/harness.json` as narrow `permissions.allow` rules: the host ignores
   `autoMode` in project settings and drops `Bash(*)` in auto mode.

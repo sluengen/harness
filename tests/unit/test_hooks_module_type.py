@@ -295,6 +295,27 @@ def _probe_version_drift_guard(fixture: Path, tmp_path: Path) -> bool:
     return "[VERSION-DRIFT-GUARD]" in _advisory_context(out)
 
 
+def _probe_comment_guard(fixture: Path, tmp_path: Path) -> bool:
+    """Designed behaviour: flag a comment a write adds outside the keep-list."""
+    scripts = fixture / "scripts"
+    scripts.mkdir(exist_ok=True)
+    for name in ("comment-check.js", "package.json"):
+        shutil.copy(REPO_ROOT / "scripts" / name, scripts / name)
+    _, out, _ = _run(
+        "comment-guard.js",
+        {
+            "tool_name": "Write",
+            "tool_input": {
+                "file_path": str(fixture / "src" / "app.ts"),
+                "content": "const a = 1;\n// says what a is\n",
+            },
+        },
+        fixture,
+        tmp_path,
+    )
+    return "[COMMENT-GUARD]" in _advisory_context(out)
+
+
 #: One probe per shipped hook, each asserting that hook's *designed observable*
 #: rather than "it exited 0" — the distinction AC-1 turns on.
 _PROBES = {
@@ -303,6 +324,7 @@ _PROBES = {
     "push-target-guard.js": _probe_push_target_guard,
     "test-lock-guard.js": _probe_test_lock_guard,
     "version-drift-guard.js": _probe_version_drift_guard,
+    "comment-guard.js": _probe_comment_guard,
 }
 
 
