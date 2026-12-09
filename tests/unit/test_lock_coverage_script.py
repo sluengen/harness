@@ -1,4 +1,4 @@
-"""``scripts/lock-coverage.js``: what the test lock does not govern, and whether a frozen test moved.
+"""``scripts/lock-coverage.js``: the test lock's ungoverned files, and a changed frozen test.
 
 ``/build`` reports, before it arms the lock, the tracked test-shaped files the
 declaration leaves ungoverned and a declaration that is absent, unreadable or
