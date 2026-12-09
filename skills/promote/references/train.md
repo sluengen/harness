@@ -207,10 +207,20 @@ directly, because a pull request a human merges cannot land inside a window.
       ticket not yet landed or ejected is left parked as `red base`, and the
       train goes to *Leaving*, which files or extends its P1.
     - **Green at the tip:** fall back. First ask whether the failure **names a
-      ticket**: one does where the failing test file, or a path the failure's
-      output names, is in exactly one boarded ticket's diff
-      (`git diff --name-only <remote>/<integration>...<branch>`). With none or
-      several, it names nothing. Land the boarded tickets that step 7 did not
+      ticket**. Pass each failing test file and each path the failure's output
+      names, and each boarded ticket with its branch:
+
+      ```bash
+      node <plugin-root>/scripts/train-attribute.js --repo <checkout> --base <remote>/<integration> --branch <ticket>=<branch> … --failing <path> …
+      ```
+
+      Read the JSON line and the exit code; never compare diffs in prose.
+      Exit 0 `named`: that `ticket` is the named one. Exit 0 `none`: the
+      failure names nothing, whether no boarded diff holds a failing path or
+      several do. Any other exit runs no fallback and pushes nothing: every
+      ticket not yet landed or ejected is left parked as
+      `stopped: attribution refused`, and the report carries the `case` or
+      the stderr. Land the boarded tickets that step 7 did not
       eject one at a time, oldest first, with the named ticket last, so the
       window cannot close on the others while it is being gated. Its own solo
       gate ejects it where the fallback reaches one. **Where the fallback ends
