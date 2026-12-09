@@ -80,13 +80,10 @@ Read first. Touch only what the task requires. Defer everything else.
 
 A removal sweeps for its dependents: grep the removed name and update every handler, config key and document that pointed at it. The diff of a removal includes its dependents.
 
-A retired *claim* needs the same sweep and cannot use the same instrument. When a change makes a sentence false — an absolute like "this never pushes", a stated count, a described mechanism — there is no identifier to grep, so grep the retired phrase and the mechanism it described. Three things this needs which a name-sweep does not:
+A retired *claim* needs the same sweep and cannot use the same instrument. When a change makes a sentence false — an absolute like "this never pushes", a stated count, a described mechanism — there is no identifier to grep, so grep the retired phrase and the mechanism it described. Two things this needs which a name-sweep does not:
 
-- *A docstring is a home*, as are section comments, manifests, fixture names and specs. The homes that survive are the ones nobody thought to open.
 - *Derive the count; never remember it.* Report *n* homes because you just counted *n*. A recorded count is itself a claim, and a stale one hides the survivor.
 - *Enumerate before repairing.* Fixing the instances a reviewer showed you leaves the siblings that reviewer did not see, and the next cycle finds one. Sweep the branch, fix the set, put the grep and its hits on the ticket.
-
-Measured: three consecutive tickets spent most of their review budget on this class, and one found the same retired sentence in a third cycle, in a docstring the second cycle's repair had not reached.
 
 ## Structure
 
@@ -102,6 +99,7 @@ Declarative files default to 1.5× the hard limit, declared as a linter override
 - Maintain the declared layer separation: no business logic in transport, no transport concepts in services, no queries outside the data layer.
 - Extract on the third strike; twice is coincidence. A permission check or domain rule that must stay in sync extracts on the *second* copy. A comment admitting a unit "mirrors" a sibling is the third strike on its own.
 - Top-level units compose; they do not inline 500 lines of rendering.
+- A comment says what is true and why it holds, in the present tense; how the code came to be belongs in the commit body, the decision record or the as-built record. The test: if the history had been different but the rule the same, would this comment change? If so, it is diary. A comment keeps only a contract on a public interface, behaviour forced by something outside the repo, or licence text.
 
 Load [`references/untrusted-fetch.md`](references/untrusted-fetch.md) when fetching a URL derived from user input or page-declared content.
 

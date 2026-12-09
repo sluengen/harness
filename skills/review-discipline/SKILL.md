@@ -51,6 +51,8 @@ Then over-engineering — complexity the change *adds* that a simpler form repla
 
 Two conditional references. When the change adds a type predicate, deletes or ports a public surface, repeats a helper, or introduces placeholder, synchronization, fetch/refetch or watchlist changes: [`references/diff-shape-checks.md`](references/diff-shape-checks.md). When it adds or edits a guard, a mutation table, or a deletion pass: [`references/craft.md`](references/craft.md), the defect classes that read as green.
 
+**Diary**, for any shipped file the diff adds to or edits: a sentence or comment that narrates how something came to be — which incident prompted it, what an earlier version did, what was measured where — rather than stating what is true and why. The gate's citation check catches ticket and decision-record numbers; this finding covers the narrative it cannot see. It is non-blocking unless it states something false, and the fix is the present-tense reason or a deletion (`authoring` → `references/prose.md`).
+
 For specs and designs: completeness, evidence fit, clarity enough that an implementer could build it without asking, and consistency with recorded decisions.
 
 For frontend code: design-system adoption, accessibility, and every state handled — empty, loading, error, 0 / 1 / many / missing. The repo's `.claude/rules/design-system.md` is the standard and loads on the paths the diff touches.
