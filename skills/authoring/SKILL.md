@@ -51,9 +51,11 @@ Load [`references/grounding.md`](references/grounding.md) when writing a Groundi
 
 ### Acceptance criteria
 
+Each criterion names what it protects and uses the cheapest evidence that can fail for that reason, as law 1 sets out. The rules below decide whether one is writable at all.
+
 **A criterion names evidence the building session can produce, or it names who produces it and when — and a criterion of the second kind does not block a PASS.** Evidence needing a credential, a second backend, a board the run cannot write, or an operator at a keyboard cannot be closed by building, so marking it operator-supplied at filing turns a review-time surprise into a known precondition.
 
-*An evidence line names an artefact and its producer, not a class.* "Direct review" and "representative use" are categories from the matrix, not evidence. Write the read, the anchors it is read against, and where the result is recorded — *the reviewer reads the new text against `templates/change.md` → Acceptance criteria and records the comparison in the review report*.
+*Every evidence line names an artefact and its producer, not a class* — a line resting on the gate or a direct read included. "Direct review", "representative use" and "the gate is green" are categories, not evidence. Write the read or the run, the anchors it is read against, and where the result is recorded — *the reviewer reads the new text against `templates/change.md` → Acceptance criteria and records the comparison in the review report*.
 
 *File size is never a criterion.* State the structural outcome the size stands for, checkable by import structure and tests.
 
@@ -71,7 +73,7 @@ The canonical as-built record answers "how does X work, and why is it that way?"
 
 ## Choosing assurance
 
-The lanes and what each obliges are the spine's *Lanes*; this section is how the choice is made.
+The lanes and what each obliges are the spine's *Lanes*; this section is how the choice is made. The lane is chosen by the blast radius of the diff.
 
 *Uncertain is `simple`*, always: guessing high costs one design pass, guessing low costs the independent read that would have caught the guess.
 
