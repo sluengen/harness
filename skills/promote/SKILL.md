@@ -213,12 +213,14 @@ With no `cadence:`, none of this applies and the ticket lands as it always has.
 ## After the push
 
 - **Reflect.** At most three lines, and the first is the system that produced the
-  problem this run fixed. The rest are the wastes this run met by P2's categories
-  and what should change. Any line with nothing to report reads `none`, and every
-  line that has something is appended to an improvement ledger, this repo's or the
-  guidance source's, resolved as `review-discipline` →
-  `references/improvement-ledger.md` says and never hardcoded. The fix shipped at
-  the push above, so the cause line is the only thing that outlives it.
+  problem this run fixed, with the rung its fix belongs on from the fix-destination
+  ladder in `review-discipline` → `references/improvement-ledger.md`. A cause line
+  that names rung 5, prose, says why rungs 1–4 cannot hold it. The rest are the
+  wastes this run met by P2's categories and what should change. Any line with
+  nothing to report reads `none`, and every line that has something is appended
+  to an improvement ledger, this repo's or the guidance source's, resolved as that
+  same reference says and never hardcoded. The fix shipped at the push above, so
+  the cause line is the only thing that outlives it.
 - **Close the ticket and clean up.** Run `worktree-isolation`'s cleanup
   procedure, reporting any resource it could not release rather than substituting
   a broad host cleanup.
