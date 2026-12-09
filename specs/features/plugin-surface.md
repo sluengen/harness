@@ -6825,6 +6825,28 @@ Held by direct review against the classified list on the ticket, by `git grep` f
 
 No command, argument or refusal reason changes. Every obligation the body dropped is carried by the spine, a template, `engineering`, `review-discipline`, or a reference behind a pointer, and every cited heading resolves. The candidate carries `38.0.0` against the released `37.10.0`, and this review raises nothing.
 
+### #858: the test-lock coverage report and hand-back check, as built
+
+`complex`. One new script, the hook's declaration logic extracted and exported, and two `build` bullets rewritten to run the script.
+
+- `scripts/lock-coverage.js --repo <dir>` prints one JSON line, `{"declaration": <state>, "ungoverned": [...]}`: the tracked files (`git ls-files -z`) that are test-shaped and not governed, sorted. A file is test-shaped when its basename matches `*.test.*`, `*.spec.*`, `test_*` or `*_test.*`, or a directory above it is named `tests`, `test` or `__tests__`. The script's `SHAPED_BASENAME` and `SHAPED_DIRECTORY` are the one home of that pattern; `skills/build/SKILL.md` no longer states it. The state is `ok`, `absent`, `unreadable` or `unusable`, and in every state but `ok` nothing is governed, so every test-shaped file is listed. This form exits 0 whatever it reports.
+- `--changed <a> <b>` prints `{"declaration": <state>, "changed": [...]}`, naming every governed path that `a` carries and `b` modifies or deletes (`git diff --name-only --no-renames --diff-filter=a`), and exits 1 when the list is non-empty. A path `b` adds is never named, because it was not frozen at `a`. That is narrower than the hook, which outside the `fix` lane also refuses creating a governed file under a lock. With renames off, a moved governed test is named by the path it left. A declaration that is not `ok` governs nothing, so this form then exits 0 and the printed state says why.
+- Both forms read the declaration from `--repo`'s working tree, where the hook reads it, never from commit `a`. Exit 2 is a refusal printed as `{"case": ...}` (`not-a-work-tree`, `unresolved-commit`); 3 (could not run) and 64 (usage) write to stderr only.
+- `hooks/test-lock-guard.js` gains `declaration(config, top)`, returning `{state, roots, globs, source}`, and exports it with `governs`. The script requires both, so the governed set has one definition. `governedSet` takes its state from `declaration` and keeps its `failOpen` notices and return values, so what the hook refuses and what it prints are unchanged. `main()` runs only when the file is the entry point (`require.main === module`), so requiring the hook reads no stdin and writes nothing.
+- `skills/build/SKILL.md` → *2. Build*: the *You are the builder* bullet takes a `dev`'s result by fast-forward only once `lock-coverage.js --repo <worktree> --changed <dispatched> <returned>` exits 0, and the *Tests first, checks, then lock* bullet runs the report form and puts what it prints in the hand-off.
+- `.claude/rules/scripts.md` (*Language and dependencies*) and the `//` key of `scripts/package.json` name `scripts/lock-coverage.js` in the shipped, dependency-free JavaScript set.
+
+Held by `tests/unit/test_lock_coverage_script.py`, which runs the script under node against temporary repositories covering each test-shaped pattern, each declaration state, both `--changed` outcomes, a governed test moved out of the governed set, and the refusal and usage exits; and by `tests/unit/test_test_lock_hook.py`, unchanged by this ticket, for the hook's own behaviour. At review over tree `8bb7755a`, forcing the hook's `governs` to return `false` turned four of the script's tests red, which is the evidence that the script reads the hook's predicate rather than its own.
+
+**Left as built**, noted at review and not blocking:
+- The `build` bullet reads any non-zero `--changed` exit as a changed frozen test that returns the run to `tests`, although exits 2, 3 and 64 name no test.
+- `governedSet`'s docstring still says "the call here passes a reporter"; that call now sits in `declaration`.
+- `specs/harness-assumptions.md` has a row for each other shipped script and none for `lock-coverage.js`.
+
+### The cycle's version class: minor, no raise, for #858
+
+The change adds a script and changes no existing command, argument or refusal reason: the hook refuses exactly what it refused, and the `build` steps it rewrites keep their outcomes. The candidate carries `38.0.0` against the released `37.10.0` (`scripts/plugin-version.js` reports `already-ahead`), and this review raises nothing.
+
 ## Cross-references
 
 - `specs/harness-assumptions.md` — one row per hook, script, skill and agent: what it assumes the model cannot do, and the test that would retire it. Read at every model or host release.
