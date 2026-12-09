@@ -15,9 +15,9 @@ Work off the Build queue at the address `tracker` resolves from `harness.yaml`. 
 
 Run this check **before ranking anything**. Read the cord as `tracker` → *The andon cord* says: what the cord is, the positive read, completeness, and the unpriced set.
 
-While a cord is open it is the only ticket this skill may return, and the limit step does not run. Whether this run repairs it is *A claimed cord*'s question.
+While a cord is open it is the only ticket this skill may return, and the limit step does not run. The line being stopped is one question; whether this run repairs it is a second, and *A claimed cord* answers it.
 
-If the cord read is refused, cannot find the priority field, or is incomplete after one re-read, stop the tick and name which of those it was: ranking cannot see a cord it could not read.
+If the cord read is refused, cannot find the priority field, or is incomplete after one re-read, stop the tick and name which of those it was: ranking cannot see a cord it could not read, so a run that degrades to ranking walks past an open P1 bug and says nothing.
 
 Name each open bug the cord read left unpriced, once, so the operator can price it; it stops nothing. Under a stopped line, *What a stopped tick outputs* governs instead, and nothing is named.
 
