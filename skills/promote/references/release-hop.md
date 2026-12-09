@@ -47,8 +47,9 @@ falling back to a literal branch ref:
        `push` trigger matching the promotion branch's name). If it does not,
        stop and report: do not open a PR nothing can ever check.
 
-     Either way, the PR body carries the commit range and the gate evidence,
-     and a human merges it — this command never merges or auto-merges its own
+     Either way, the PR body carries the commit range, the gate evidence and
+     whatever release notes the repository's own `AGENTS.md` requires, and a
+     human merges it — this command never merges or auto-merges its own
      PR, and never pushes the release branch directly. A repo's own promotion
      automation may advance the release branch where its recorded topology says
      so; how it does that is its own business.

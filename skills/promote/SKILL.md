@@ -166,9 +166,9 @@ applies first.
 
 - **Reflect** in at most three lines. The first is the system that produced what
   this run fixed, with the rung its fix belongs on from the fix-destination
-  ladder in `review-discipline` → `references/improvement-ledger.md`, which also
-  says what a rung-5 line owes; the fix shipped at the push, so the cause line is
-  the only thing that outlives it. The rest are the wastes this run met by P2's
+  ladder in `review-discipline` → `references/improvement-ledger.md`. A cause
+  line that names rung 5, prose, says why rungs 1–4 cannot hold it. The fix
+  shipped at the push, so the cause line is the only thing that outlives it. The rest are the wastes this run met by P2's
   categories and what should change. Write `none` on a line with nothing to
   report, and append each non-empty line to the ledger that reference resolves.
 - **Close the ticket and clean up** through `worktree-isolation`'s cleanup.
