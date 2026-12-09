@@ -12,9 +12,13 @@ so it never reaches the tree the reviewer reads or the gate runs over.
 
 ## Fields
 
-`node <plugin-root>/scripts/run-state.js set key=value …` writes every field
-below except `updated_at`, which it stamps, and types each value as the table
-says. Run it from the worktree or pass `--repo <worktree>`.
+`node <plugin-root>/scripts/run-state.js set key=value …` writes the fields this
+table names and stamps `updated_at`; run it from the worktree or pass
+`--repo <worktree>`. It reads the field names from this table, and it checks the
+values of the fields the run declares about itself. The review's fields,
+`reviewed_tree`, `verdict` and `review_cycles`, it writes as given and never
+judges, because a shipped executable reads what the run is, never what a review
+decided.
 
 | Field | Meaning |
 |---|---|
@@ -36,7 +40,7 @@ make the tests pass from clearing the flag that governs the stage it is in. It
 writes only through the script, never by hand. The script **carries through keys
 already in the file that it does not recognise**, and it refuses an unknown key on
 its own command line, so a misspelt field never leaves the lock silently off. A
-field added to the table is added to the script in the same change.
+field added to the table above is accepted with no other edit.
 
 ## Stages
 

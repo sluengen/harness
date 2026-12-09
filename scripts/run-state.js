@@ -17,23 +17,29 @@
  * whole object back atomically, carrying through every key it does not know.
  * A file made from nothing starts at the supported `version`.
  *
- * Each value is typed by its field: `version` the supported version, `ticket` a
- * string or `null`, `lane` `fix` `change` or `feature`, `stage` a name in the
- * vocabulary, `tests_locked` `true` or `false`, `base_commit` a hex oid,
- * `reviewed_tree` a hex oid or `null`, `verdict` `PASS` `FAIL` `DEFER` or
- * `null`, `review_cycles` a whole number, and `engine` `claude` or `codex`.
- * `updated_at` is the script's to stamp, and an unknown key is refused, so a
- * misspelt `tests_locked` can never leave the lock silently off.
+ * The keys `set` accepts are the fields the *Fields* table in `run-state.md`
+ * names, read at each run, so a field added to the table needs no edit here and
+ * a misspelt `tests_locked` is refused rather than left silently unlocked.
+ * `updated_at` is the script's to stamp.
+ *
+ * The fields the run declares about itself are typed and checked: `version` the
+ * supported version, `ticket` a string or `null`, `lane` `fix` `change` or
+ * `feature`, `stage` a name in the vocabulary, `tests_locked` `true` or
+ * `false`, `base_commit` a hex oid, and `engine` `claude` or `codex`. Every
+ * other field is written as given: `null`, `true`, `false` and a short whole
+ * number take their JSON type, and anything else stays text. The script never
+ * judges those values, because a shipped executable reads what the run is,
+ * never what a review or a gate decided (`specs/architecture-principles.md`).
  *
  * Both the file already there and the result must be valid: an object, at the
- * supported version, with a known stage where one is present and every known
- * field well typed. Anything else is refused and the file is left as it was;
- * `run-state.md` says what a run does then.
+ * supported version, with every checked field well typed. Anything else is
+ * refused and the file is left as it was; `run-state.md` says what a run does
+ * then.
  *
  * The supported version is the test-lock hook's own constant, and the stage
- * vocabulary is read from `run-state.md` at each run, so neither has a second
- * copy here. A vocabulary that cannot be read stops the script; it never
- * guesses at the stages.
+ * vocabulary and field names are read from `run-state.md`, so none of them has
+ * a second copy here. A vocabulary that cannot be read stops the script; it
+ * never guesses.
  *
  * On success the written object is printed on stdout as one JSON line.
  *
@@ -61,21 +67,26 @@ class Usage extends Error {}
 class Refusal extends Error {}
 class CannotRun extends Error {}
 
-/** The stage names the fenced block under `## Stages` in `run-state.md` lists. */
-function stages(file = VOCABULARY) {
+/**
+ * The stage names the fenced block under `## Stages` in `run-state.md` lists,
+ * and the field names its `## Fields` table gives, one per row.
+ */
+function vocabulary(file = VOCABULARY) {
   let text;
   try {
     text = fs.readFileSync(file, "utf8");
   } catch (err) {
-    throw new CannotRun(`cannot read the stage vocabulary at ${file}: ${err.message}`);
+    throw new CannotRun(`cannot read the run-state vocabulary at ${file}: ${err.message}`);
   }
-  const section = text.split(/^## Stages[ \t]*$/m)[1];
-  const block = section && /^```[^\n]*\n([\s\S]*?)^```/m.exec(section);
-  const names = block ? block[1].split(/[\s·]+/).filter(Boolean) : [];
-  if (!names.length || !names.every((name) => /^[a-z_]+$/.test(name))) {
+  const section = (heading) => text.split(new RegExp(`^## ${heading}[ \\t]*$`, "m"))[1]?.split(/^## /m)[0];
+  const block = /^```[^\n]*\n([\s\S]*?)^```/m.exec(section("Stages") ?? "");
+  const stages = block ? block[1].split(/[\s·]+/).filter(Boolean) : [];
+  if (!stages.length || !stages.every((name) => /^[a-z_]+$/.test(name))) {
     throw new CannotRun(`no stage vocabulary under "## Stages" in ${file}`);
   }
-  return names;
+  const names = Array.from((section("Fields") ?? "").matchAll(/^\| `([a-z_]+)` \|/gm), (m) => m[1]);
+  if (!names.length) throw new CannotRun(`no field table under "## Fields" in ${file}`);
+  return { stages, names };
 }
 
 function oneOf(values) {
@@ -99,13 +110,26 @@ function nonEmpty(text) {
   return text;
 }
 
+const LANES = ["fix", "change", "feature"];
+const ENGINES = ["claude", "codex"];
+
+/** A field written as given: JSON's literals and short whole numbers typed, the rest text. */
+const AS_GIVEN = {
+  parse: (text) => {
+    if (text === "null") return null;
+    if (text === "true" || text === "false") return text === "true";
+    return /^(?:0|[1-9]\d{0,14})$/.test(text) ? Number(text) : text;
+  },
+  valid: () => true,
+};
+
 /**
- * Each known field: how its text becomes a value, and whether a value already
- * in the file is well typed.
+ * Each field the table names: how its text becomes a value, and whether a value
+ * already in the file is well typed. Only the run's own declarations are checked.
  */
-function fields(vocabulary) {
+function fields({ stages, names }) {
   const isOid = (value) => typeof value === "string" && OID.test(value);
-  return {
+  const checked = {
     version: {
       parse: (text) => {
         if (text !== String(SUPPORTED_VERSION)) throw new Refusal(`must be ${SUPPORTED_VERSION}`);
@@ -117,27 +141,22 @@ function fields(vocabulary) {
       parse: nullable(nonEmpty),
       valid: (value) => value === null || (typeof value === "string" && value !== ""),
     },
-    lane: { parse: oneOf(["fix", "change", "feature"]), valid: (v) => ["fix", "change", "feature"].includes(v) },
-    stage: { parse: oneOf(vocabulary), valid: (v) => vocabulary.includes(v) },
-    tests_locked: { parse: (text) => oneOf(["true", "false"])(text) === "true", valid: (v) => typeof v === "boolean" },
-    base_commit: { parse: oid, valid: isOid },
-    reviewed_tree: { parse: nullable(oid), valid: (v) => v === null || isOid(v) },
-    verdict: { parse: nullable(oneOf(["PASS", "FAIL", "DEFER"])), valid: (v) => [null, "PASS", "FAIL", "DEFER"].includes(v) },
-    review_cycles: {
-      parse: (text) => {
-        if (!/^\d+$/.test(text)) throw new Refusal("must be a whole number");
-        return Number(text);
-      },
-      valid: (v) => Number.isInteger(v) && v >= 0,
+    lane: { parse: oneOf(LANES), valid: (value) => LANES.includes(value) },
+    stage: { parse: oneOf(stages), valid: (value) => stages.includes(value) },
+    tests_locked: {
+      parse: (text) => oneOf(["true", "false"])(text) === "true",
+      valid: (value) => typeof value === "boolean",
     },
-    engine: { parse: oneOf(["claude", "codex"]), valid: (v) => ["claude", "codex"].includes(v) },
+    base_commit: { parse: oid, valid: isOid },
+    engine: { parse: oneOf(ENGINES), valid: (value) => ENGINES.includes(value) },
     updated_at: {
       parse: () => {
         throw new Refusal("is stamped by this script on every write");
       },
-      valid: (v) => typeof v === "string",
+      valid: (value) => typeof value === "string",
     },
   };
+  return Object.fromEntries(names.map((name) => [name, checked[name] ?? AS_GIVEN]));
 }
 
 function parse(argv) {
@@ -209,7 +228,7 @@ function stamp() {
 }
 
 function set(options) {
-  const known = fields(stages());
+  const known = fields(vocabulary());
   const file = path.join(topLevel(options.repo), ".harness", "run.json");
   const updates = {};
   for (const [key, text] of options.pairs) {
@@ -258,7 +277,7 @@ function main(argv) {
   }
 }
 
-module.exports = { stages };
+module.exports = { vocabulary };
 
 if (require.main === module) {
   process.exitCode = main(process.argv.slice(2));
