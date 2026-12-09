@@ -397,16 +397,101 @@ function declaredCadence(top, onUnreadable) {
   return readMap(top, "cadence", onUnreadable, ["harness.yaml"]);
 }
 
-// The public surface is three readers, each with a runtime caller.
-// `declaredBranches` serves the push-target advisory and `plugin-version.js`;
-// `declaredPaths` serves the test lock; `declaredCadence` serves
-// `landing-window.js`. Nothing else is exported: an export with neither a caller
-// nor a contract is a maintenance obligation for nobody.
-//
-// **Narrow, not loose.** Each is read by a guard deciding something, so every
-// spelling this reader cannot parse is reported whole rather than half-read.
+/** The ``loop:`` map the repo at ``top`` declares, every key raw.
+ *
+ * Read by ``scripts/claim.js`` for ``cord_claim_minutes``, the age past which a
+ * ticket claim is stale; that script judges the value, and this returns strings.
+ */
+function declaredLoop(top, onUnreadable) {
+  return readMap(top, "loop", onUnreadable);
+}
+
+/**
+ * The public surface is four readers, each with a runtime caller.
+ * `declaredBranches` serves the push-target advisory and `plugin-version.js`;
+ * `declaredPaths` serves the test lock; `declaredCadence` serves
+ * `landing-window.js`; `declaredLoop` serves `claim.js`. Nothing else is
+ * exported: an export with neither a caller nor a contract is a maintenance
+ * obligation for nobody.
+ *
+ * **Narrow, not loose.** Each is read by a guard deciding something, so every
+ * spelling this reader cannot parse is reported whole rather than half-read.
+ */
 module.exports = {
   declaredBranches,
   declaredPaths,
   declaredCadence,
+  declaredLoop,
 };
+
+/** The role keys a release-hop word may name: the canonical branch roles. */
+const ROLE_KEYS = new Set(["integration", "staging", "release"]);
+
+const USAGE = "usage: harness-config.js [--repo <dir>] branch <word>";
+
+/** The command line: ``harness-config.js [--repo <dir>] branch <word>``.
+ *
+ * Prints the ref ``word`` names in the repo at ``--repo`` (default: the working
+ * directory) on one line. A canonical role key the repo declares under
+ * ``branches:`` names that branch; any other word names itself, including a
+ * canonical key the repo does not declare and a non-canonical key it does.
+ *
+ * Exit codes:
+ *
+ *   0  answered
+ *   2  refusal: ``--repo`` is not a directory, or a configuration source is
+ *      unreadable, so a role key cannot be told from a literal ref; nothing is
+ *      printed on stdout, because the literal fallback would name the wrong branch
+ *   3  could not run (stderr only)
+ *   64 usage (stderr only)
+ *
+ * It runs only as the main module, so the hooks that ``require`` this file see
+ * the three readers above and nothing else.
+ */
+function main(argv) {
+  let repo = process.cwd();
+  const words = [];
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] !== "--repo") {
+      words.push(argv[i]);
+      continue;
+    }
+    if (i + 1 >= argv.length) {
+      process.stderr.write(`harness-config: --repo needs a value\n${USAGE}\n`);
+      return 64;
+    }
+    i += 1;
+    repo = argv[i];
+  }
+  if (words.length !== 2 || words[0] !== "branch" || words[1] === "") {
+    process.stderr.write(`${USAGE}\n`);
+    return 64;
+  }
+  const top = path.resolve(repo);
+  if (!fs.existsSync(top) || !fs.statSync(top).isDirectory()) {
+    process.stderr.write(`harness-config: ${top} is not a directory\n`);
+    return 2;
+  }
+  const unreadable = [];
+  const branches = declaredBranches(top, (source) => unreadable.push(source));
+  if (unreadable.length) {
+    process.stderr.write(
+      `harness-config: could not read the branch roles in ${unreadable.join(", ")}, ` +
+        "so a role key cannot be told from a literal ref\n",
+    );
+    return 2;
+  }
+  const word = words[1];
+  const ref = ROLE_KEYS.has(word) && Object.hasOwn(branches, word) ? branches[word] : word;
+  process.stdout.write(`${ref}\n`);
+  return 0;
+}
+
+if (require.main === module) {
+  try {
+    process.exitCode = main(process.argv.slice(2));
+  } catch (err) {
+    process.stderr.write(`harness-config: could not run: ${err && err.stack ? err.stack : err}\n`);
+    process.exitCode = 3;
+  }
+}
