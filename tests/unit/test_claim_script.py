@@ -308,9 +308,8 @@ def test_a_malformed_status_call_is_a_usage_error(tmp_path: Path, args: tuple[st
 
 
 def test_a_live_claim_carrying_this_hosts_boot_id_is_fresh(tmp_path: Path) -> None:
+    """A host with no boot id writes a name-only line, which is never fresh."""
     line = _this_host_line()
-    if len(line.split()) < 3:
-        pytest.skip("this host exposes no boot id")
     code, payload = _claim(
         _repo(tmp_path),
         "2026-12-09T11:59:00Z",
@@ -320,7 +319,7 @@ def test_a_live_claim_carrying_this_hosts_boot_id_is_fresh(tmp_path: Path) -> No
         "--host-line",
         line,
     )
-    assert (code, payload["status"], payload["fresh"]) == (0, "live", True)
+    assert (code, payload["status"], payload["fresh"]) == (0, "live", len(line.split()) == 3)
 
 
 @pytest.mark.parametrize(
