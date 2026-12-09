@@ -1,6 +1,6 @@
 ---
 name: promote
-description: "/promote — land a reviewed branch, or move completed work toward release. Two altitudes: `/promote <TICKET>` takes the branch `/build` left at PASS and rebases, gates, pushes, closes and cleans up, or parks it for the landing train where the repo declares a `cadence:`; `/promote parked` is that train, landing everything parked as one batch; `/promote <src> to <dst>` runs a release hop along the repo's role branches. Use when the operator says `/promote`, \"land it\", \"ship the reviewed branch\", \"land what's parked\", or \"promote dev to main\". Reachable by the model: `/routine` invokes the landing altitude to finish its tick and to run the train, so `disable-model-invocation` is deliberately not set here — it would leave the unattended loop building work it can never ship (#623)."
+description: "/promote — land a reviewed branch, or move completed work toward release. Two altitudes: `/promote <TICKET>` takes the branch `/build` left at PASS and rebases, gates, pushes, closes and cleans up, or parks it for the landing train where the repo declares a `cadence:`; `/promote parked` is that train, landing everything parked as one batch; `/promote <src> to <dst>` runs a release hop along the repo's role branches. Use when the operator says `/promote`, \"land it\", \"ship the reviewed branch\", \"land what's parked\", or \"promote dev to main\". Reachable by the model: `/routine` invokes the landing altitude to finish its tick and to run the train, so `disable-model-invocation` is deliberately not set here — it would leave the unattended loop building work it can never ship."
 model: inherit
 effort: medium
 ---
@@ -24,9 +24,7 @@ needs its ticket, or the literal word `parked`, and a release hop needs both
 `<src>` and `<dst>`.
 
 The mechanism at both altitudes is plain git plus the repo's own verify gate.
-ADR 0015 retired the audited `harness promote` verb loop; ADR 0022 retired the
-tree binding and the landing machinery built on it. There is no promotion id, no
-ledger row, and no marker: the gate a run reads itself is the assurance, and the
+There is no promotion id, no ledger row, and no marker: the gate a run reads itself is the assurance, and the
 audit trail is ordinary git history, the ticket, and the PR.
 
 # Altitude 1 — landing a reviewed ticket
@@ -93,7 +91,7 @@ always gates.
 
 ## Park or land
 
-Where `harness.yaml` declares a `cadence:` (ADR 0024), a builder never lands its
+Where `harness.yaml` declares a `cadence:`, a builder never lands its
 own ticket: the train does. So, unless the operator has said in this session to
 land this ticket now, park it here and stop. **A ticket that is already parked is
 left as it is**: report that it waits for the train, and stop before step 1.
@@ -142,7 +140,7 @@ With no `cadence:`, none of this applies and the ticket lands as it always has.
    step 7 read the release version once, and a release since — the nightly hop,
    or another landing — can leave this candidate carrying a version already
    released, which the updater, comparing that string alone, delivers as
-   nothing (#732). The script fetches the release ref itself.
+   nothing. The script fetches the release ref itself.
    `already-ahead`, `no-plugin-manifest` and `no-release-branch` write nothing,
    the last two because the obligation cannot exist there. `raised` wrote the
    homes again: commit them onto the candidate here, so the raise sits inside
@@ -159,8 +157,8 @@ With no `cadence:`, none of this applies and the ticket lands as it always has.
    merge or move and before the gate. The worktree was installed once, when it
    was cut, and a merge or a `checkout -B` since can change what the candidate
    depends on; a gate over the stale install spends its whole run, and on the
-   train its window, for a refusal (#829).
-   **Skip the run only where both hold** (#731): `git rev-parse HEAD^{tree}`,
+   train its window, for a refusal.
+   **Skip the run only where both hold**: `git rev-parse HEAD^{tree}`,
    taken after stage 1, equals the `reviewed_tree` in the review report; and that
    review ran in this session and its reviewer's own certifying gate over that tree
    was green and covered its range (`engineering` → *Verification*), and, where
@@ -230,7 +228,7 @@ With no `cadence:`, none of this applies and the ticket lands as it always has.
 
 Usage: `/promote parked`
 
-Lands everything parked as one batch (ADR 0024). `/routine train` runs it on the
+Lands everything parked as one batch. `/routine train` runs it on the
 cadence's timetable, and an operator may run it by hand. It builds nothing and
 repairs only mechanically: a ticket it cannot land, it ejects back to Todo for
 its builder. With no `cadence:` declared there is no train.
@@ -556,8 +554,8 @@ two misses that were not in a row then pull the cord, and an operator clears it.
 Telling the previous slot apart would need grid arithmetic in prose. A train that starts more than a pitch late floors into
 its successor's slot; git's refusal of a non-fast-forward push keeps the two from
 landing over each other, at the cost of a rebase and a gate. A scheduler that
-fires seconds early floors to the previous slot and misses, the residual #756
-recorded.
+fires seconds early floors to the previous slot and misses, a residual left
+unguarded.
 
 # Altitude 2 — the release hop
 
@@ -575,7 +573,7 @@ falling back to a literal branch ref:
 
 This is why the same invocation shape works everywhere, whatever a repo calls
 its branches. Take this repo's own two-role topology (`integration: dev`,
-`release: main` — ADR 0003 as amended retired its `staging` role):
+`release: main`, with no `staging` role):
 
 - `/promote dev to main` — the release hop. `dev` matches no role key, so it is
   used literally; `main` matches no role key and is used literally too.
@@ -637,7 +635,7 @@ resolver is what changes, not the command.
      Either way, the PR body carries the commit range and the gate evidence,
      and a human merges it — this command never merges its own PR.
 
-   **What the release's notes name (#644).** A release's notes name both
+   **What the release's notes name.** A release's notes name both
    halves: what the release takes out of a consumer's tree, and what it puts
    in. Most of a release is guidance, which lives in the plugin and never
    enters a consumer's tree, so the second half is the one that gets left out.
@@ -682,7 +680,7 @@ resolver is what changes, not the command.
   — and never pushes `<dst>`; that is this command's whole mechanism. The one
   path that may advance release **unattended** is a repo's own promotion
   automation where its recorded topology decision says so (this repo's
-  nightly `dev → main`, ADR 0003 as amended — see its infrastructure asset);
+  nightly `dev → main` — see its infrastructure asset);
   how that automation lands the hop, PR or otherwise, is its script's business
   and never this command's.
 - **Auto-merge the release PR.** Opening it is this command's job; merging it
@@ -697,8 +695,8 @@ resolver is what changes, not the command.
   decision is a ticket, not a retry.
 - **Push anything on a gate it did not read.** A hop that could not run the
   gate is a stop, not a pass — never treat an unrunnable gate as green. This one
-  binds both altitudes: it is ADR 0022 point 2 restated, and nothing else stands
-  behind a push.
+  binds both altitudes: the gate a run reads is the harness's assurance, and
+  nothing else stands behind a push.
 
 ## Escalating a stop
 
@@ -717,8 +715,8 @@ record.
 
 ## Reduced by decision, not by omission
 
-ADR 0003's 2026-07-23 amendment named this path explicitly reduced — no bounded
-repair, no state machine, no ledger — and ADR 0015 made it the only path. Do not
+This path is reduced on purpose — no bounded repair, no state machine, no
+ledger — and it is the only path. Do not
 "complete" it back into a mirror of the audited lifecycle it replaced: a
 promotion needing conflict classification or a repair budget is a promotion a
 human should be looking at, and growing one here is how a command drifts into a
