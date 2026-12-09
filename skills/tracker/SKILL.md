@@ -33,7 +33,8 @@ there goes flat.
 
 Verify every postcondition by re-reading the property; backends report success
 on writes they partly dropped. What you cannot verify is an **incomplete
-filing**: report the identifier and URL, say it is incomplete, and stop.
+filing**: report the identifier and URL, say it is incomplete, and stop, unless
+the backend's reference hands that failure off instead.
 
 **Every read compares its row count with the limit it was given.** A result
 standing at its limit is a read that stopped, and what it did not return may be

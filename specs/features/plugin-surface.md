@@ -6740,6 +6740,50 @@ Held by direct review against the list, by `git grep` for every `work-discovery`
 
 The test is whether a call that used to complete now blocks, or the reverse. No command, argument or refusal reason changes. Every obligation the two skills dropped is still carried by the spine, a transport reference, a new reference behind a pointer, or `build`. Making the ranking strict changes which ticket can win a tie, but a tick that returned a pick still returns one. The cord rules moved but did not change, and they now live only in `tracker`, which ships beside `work-discovery` in the same plugin. The candidate carries `37.11.0` in the four homes against the released `37.10.0`, and this review raises nothing.
 
+### #856: a cloud filing hands its board placement off, as built
+
+`simple`. Shipped prose and one `harness.yaml` comment. No code.
+
+- `skills/tracker/references/github.md`. Where a board write the run itself ran (`create` step 2's `item-add` or step 3's `item-edit`) comes back an error, the filing no longer ends the run. The new subsection *`create` hands its placement off* replaces *`create` stops there; `transition` does not*. It has three steps: finish the issue half through the REST rows (label, parent link, dependencies, each read back); continue the run, with each later filing attempting its own board write; and end the run's report with one hand-off list. Each entry carries the number, the URL, the Status option it owes (Todo or Backlog) and the Priority it owes where one was due. Each distinct refusal is quoted once, with the entries it covers. A handed-off ticket stays an incomplete filing and is never reported placed. The *Projects v2 has no REST API at all* paragraph and the step-3-failure paragraph under *`create`* now point to the subsection instead of saying "and stop". The transition half moved unchanged into *`transition` comments instead*, and the `transition` operation's link uses that anchor.
+- `skills/tracker/SKILL.md`. The incomplete-filing sentence still says to stop, "unless the backend's reference hands that failure off instead". Other incomplete filings still stop: `github.md`'s missing assurance label, and every case in `references/linear.md`.
+- `harness.yaml`. An `external:` comment under `github:` records that this repo's cloud runs cannot place a ticket on its board. It points to the hand-off rule and says it licenses nothing. A comment was chosen over a key because a key would have no reader, and a key could be read as the licence AC-3 forbids.
+
+The attempt-first paragraph (*What licenses this condition is one thing*) is unchanged, so a run still degrades only after its own write is refused. Decision 2 on the ticket makes the hand-off the run's report, with no hold and no per-issue comment. The unplaced tickets are therefore durable only in that report.
+
+Held by direct review of the diff against the three criteria, by `git grep` for the retired heading and anchor (no shipped file cites either, and this record's earlier entry that introduced the old subsection is history), and by the builder's subject/control pair posted on the ticket. In that pair, three filings under a refused board: the control filed one ticket and stopped, and the subject filed all three and ended with one hand-off list. Both arms attempted every board write before degrading. The transcripts were not kept, and this review did not re-probe. The board condition itself was not measured on this host, because its board writes succeed. The carry is `specs/harness-assumptions.md`'s row for the board writes in `github.md`.
+
+**Left as built**, noted at review and not blocking: `capture` still says "surface the identifier and URL and stop" on a partial creation. It files one ticket, so stopping there and a one-entry hand-off end the same run, but its sentence omits the owed Status and Priority the hand-off list now carries.
+
+### The cycle's version class: major, raised at this review to `38.0.0`, for #856
+
+The test is whether a call that used to complete now blocks, or the reverse. This change fails it in the reverse direction. Before it, a filing run on a host whose board write was refused reported the first unplaced filing incomplete and stopped. Now the same run files the rest of its set and ends with a hand-off. That is the shape #733, #742 and #747 were raised major for: a run that used to stop now proceeds. The report it returns also changes shape, gaining the hand-off list.
+
+The counter-argument for minor: nothing is renamed, no argument changes, the stop occurred only on a degraded host, and the change removes a stop rather than adding one. #742's record already answered that argument: the grammar has no exception for a stop that was itself a defect, or one reachable only in an unusual state (#739). A consuming repo whose cloud runs relied on the stop to limit how many invisible tickets one session creates now gets the whole set. A pinned consumer should receive that as a decision. `scripts/plugin-version.js` reported `already-ahead` at build time, with `dev` at `37.11.0` over the released `37.10.0`. This review raised the four homes in its `CANDIDATES` (both plugin manifests and the `spine:generated` markers in `AGENTS.md` and `templates/spine.md`) from `37.11.0` to `38.0.0` inside the candidate, before the certifying gate.
+
+### #851: the `build` skill audit, applied, as built
+
+`simple`. Skill text, new references behind pointers, one reference extended, and behaviour eval cases. No code.
+
+- `skills/build/SKILL.md` keeps its steps, the lifecycle block `tests/unit/test_build_lifecycle_order.py` reads, and the brief's verbatim sentence. Each sentence that restated the spine, `tracker`, `authoring`, `engineering`, `worktree-isolation`, `review-discipline` or the version script is now a pointer or is gone. The description no longer explains why `disable-model-invocation` is unset. A design stage that produces nothing usable twice ends the run on DEFER. The architect is no longer described as read-only, which matches `agents/architect.md`. Every `fail-stop-rule.md` cite names `review-discipline` as its home. A run that cannot dispatch a reviewer stops at `substantive_review` under `references/run-state.md`.
+- The passages a run needs only sometimes now sit behind a pointer that says when to load them. A moved heading's old name maps to its new home as follows:
+  - §1 step 2's hold settling → `skills/build/references/held-ticket.md`, loaded when the ticket is assigned to a human with `input` or `operator`. The live-claim re-read and the attended takeover stay in step 2.
+  - The *Spike capture* question at grounding, and *When the ticket's proposal showed the screen as a prototype* → `skills/build/references/prototyped-screens.md`, loaded at step 5 and again at build.
+  - *When the test tree is the subject, not the measure* and *When the expected values can only be measured* → `skills/build/references/test-lock-paths.md`, loaded before stage `tests`.
+  - *A probe round that returns findings owes another round* → `skills/build/references/probe-rounds.md`.
+  - *Resuming a held or deferred ticket* → `skills/build/references/run-state.md` → *Resume*. This replaces the pointer that used to send the reader from there back to `SKILL.md`.
+  - *Resuming an ejected ticket* → `skills/build/references/ejected.md`, loaded at step 6.
+  - §5 *Close out an umbrella* → `skills/build/references/umbrella-close-out.md`, loaded at step 1 when `open` reports children. `templates/proposal.md` → *Breakdown* cites it there.
+  - *A spent cycle budget* is deleted. The FAIL bullet routes to `review-discipline` → `references/fail-stop-rule.md`, which carries the `operator` hold.
+- `skills/build/evals/evals.json` holds the cases the audit proposed for its behaviour-changing cuts. They were committed before the cuts: a held ticket named by the operator, a live claim from another host, a fixture fix under `tests/`, a feature-lane design, an umbrella with children, the PASS read-back after a declined commit, and the probe-round bound.
+
+The builder re-classified items on the ticket with reasons. The dead-reviewer clause stays as one clause, because `fail-stop-rule.md` does not say to leave that reviewer's commit untaken. The live-claim takeover exception stays in `build`, because `tracker` no longer names its owner. The deleted grounding restatements become one pointer to `authoring` → *Grounding — measure it, do not recall it*. None of the *Enforceable* candidates (`lock-coverage.js`, its `--changed` mode, `run-state.js`) was built. They stay as trimmed prose, and umbrella #843 asks whether to file them.
+
+Held by direct review against the classified list, by `git grep` for every moved heading outside `specs/` (the only hit was `templates/proposal.md`, which now resolves), and by the with-and-without eval comparison posted on the ticket. The baseline arm ran at `e1f23fe` and the new arm at `daedaad`, one sample each, graded blind. Every case scored the same in both arms. The candidate differs from `daedaad` by one word in step 5. Earlier entries in this record that cite the moved headings by their old names resolve through the map above.
+
+### The cycle's version class: minor, no raise, for #851
+
+No command, argument or refusal reason changes. Every obligation the body dropped is still carried by the skill it pointed to or by a reference behind a pointer, and the step order is unchanged. The review read `37.11.0` against the released `37.10.0` and raised nothing. Landing took in #856, which raised the cycle to `38.0.0`, and that version covers this change too.
+
 ## Cross-references
 
 - `specs/harness-assumptions.md` — one row per hook, script, skill and agent: what it assumes the model cannot do, and the test that would retire it. Read at every model or host release.
