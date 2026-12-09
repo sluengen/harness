@@ -6,22 +6,18 @@
  * `branches:` in `harness.yaml`, and lets it through. Advisory only — it has no
  * refusal to reach.
  *
- * **What it used to be, and why it is not that any more.** Until #621 this hook
- * refused such a push unless a fresh gate marker covered the pushed tree. ADR
- * 0022 retires that: point 3 forbids a plugin-shipped executable from reading a
- * verdict — whether a gate passed, a review happened, a tree was certified —
- * because finding a verdict is step one of the chain that produced the marker,
- * the tree resolution, three parsers and 3,110 lines of hooks. Point 4 then asks
- * what a guard here is *for*, and answers advisory: a push aimed at the wrong
- * branch is neither unrecoverable nor silent. The operator sees the push in the
- * transcript, and the integration branch is revertible at this repo's stage.
+ * **Why it warns rather than refuses.** A plugin-shipped executable never reads
+ * a verdict — whether a gate passed, a review happened, a tree was certified —
+ * because finding a verdict is step one of a chain that ends in a marker to
+ * mint, a tree to resolve and a parser in every hook that checks it. And a push
+ * aimed at the wrong branch is neither unrecoverable nor silent: the operator
+ * sees the push in the transcript, and the integration branch is revertible at
+ * this repo's stage. So what a guard here is *for* is a warning.
  *
- * That change is what shrank the file from 1,143 lines to this. The asymmetry
- * ADR 0022 point 4 names is the whole reason: **a refusal must not be
- * bypassable and therefore grows a parser** — deciding a push target from a raw
- * command string reliably needs a POSIX shell lexer, which is what the deleted
- * `git-push-guard.js` was. **An advisory tolerates false negatives and stays
- * small.**
+ * The asymmetry is the whole reason: **a refusal must not be bypassable and
+ * therefore grows a parser** — deciding a push target from a raw command string
+ * reliably needs a POSIX shell lexer. **An advisory tolerates false negatives
+ * and stays small.**
  *
  * **The false negatives, named rather than discovered.** Each costs one
  * un-warned push, which the operator still sees:
@@ -35,7 +31,7 @@
  *     wrong `harness.yaml`. It warns or stays silent on the wrong basis; either
  *     way it refuses nothing.
  *
- * **What it reads** (ADR 0022 point 3, in full): the intercepted tool call, the
+ * **What it reads**, in full: the intercepted tool call, the
  * working directory git resolves for it, and the branch names `harness.yaml`
  * declares. No marker, no ref state, no verdict.
  */
@@ -62,13 +58,13 @@ const FALLBACK_PROTECTED = [
 ];
 
 /**
- * Fail open, loudly. See the identical helper in the other hooks (#303): the
+ * Fail open, loudly. See the identical helper in the other hooks: the
  * approving payload still goes out, but stderr says this hook did not run, so a
  * silently-disarmed guard is distinguishable from a deliberate pass-through.
  * Built from hook-owned constants and `err.message` only — never the payload,
  * which carries untrusted text (law 6).
  *
- * Since this hook became advisory, failing open and deciding not to warn are the
+ * Because this hook is advisory, failing open and deciding not to warn are the
  * same outcome. The notice is still worth writing: it distinguishes "nothing to
  * warn about" from "could not tell", and the second is the one that rots.
  */
@@ -92,9 +88,9 @@ function readStdin() {
 
 /** The repository root for ``cwd``, or null when there is no repository.
  *
- * A fact about the tree in front of the hook, which point 3 permits. `require`
- * sits inside the function for the ESM reason every hook in this bundle shares
- * (#302): both `require` and `module` are undefined when a consuming repo
+ * A fact about the tree in front of the hook — what is, not a verdict. `require`
+ * sits inside the function for the ESM reason every hook in this bundle shares:
+ * both `require` and `module` are undefined when a consuming repo
  * declares `"type": "module"` and `hooks/package.json` is missing.
  */
 function toplevel(cwd) {
@@ -118,8 +114,8 @@ function toplevel(cwd) {
 
 /** The branch names this repository declared, or the fallback set.
  *
- * The one shared reader (`scripts/harness-config.js`), not a fourth hand-rolled
- * parser — #487, #488 and #510 were each a bug in one of three copies.
+ * The one shared reader (`scripts/harness-config.js`), not a hand-rolled parser
+ * of its own: each copy of a parser is a place for a bug only that copy has.
  */
 function declaredBranches(top) {
   if (top === null) return FALLBACK_PROTECTED;
@@ -191,15 +187,14 @@ function main() {
 }
 
 /**
- * Deliver the advisory, or the host's own empty answer (#688).
+ * Deliver the advisory, or the host's own empty answer.
  *
  * The warning goes inside `hookSpecificOutput` for **both** hosts. That is the
- * only position Claude Code honours on a `PreToolUse` hook, and it is what
+ * only position Claude Code honours on a `PreToolUse` hook, and it is where
  * `test-lock-guard.js` — the one hook in this bundle measured to reach a live
- * session — already writes its refusal into. This emitter used to reserve the
- * nested shape for Codex and hand Claude Code a top-level `additionalContext`,
- * which the host computes a warning into and then discards; all three advisories
- * were therefore dead on Claude Code from the day they shipped.
+ * session — writes its refusal. A top-level `additionalContext` is one Claude
+ * Code computes a warning into and then discards, so an advisory written there
+ * is dead on that host.
  *
  * Only the empty case is per host, and it has to be: Codex's native contract is
  * an empty stdout, while Claude Code wants a pass-through object rather than
@@ -230,7 +225,7 @@ if (require.main === module) {
     main();
   } catch (err) {
     // The hook could not run, so it has no opinion. Pass through, but loudly —
-    // a disarmed guard must not look like a clean pass (#303).
+    // a disarmed guard must not look like a clean pass.
     failOpen("crashed before it could decide", err);
     if (!codexRuntime) process.stdout.write(JSON.stringify({ continue: true }));
   }
@@ -242,7 +237,7 @@ if (require.main === module) {
 // answering it differently is how `staging` became a branch you could edit
 // source on directly and could not push to. `targets` and `declaredBranches` are
 // exported so this hook's own tests drive the production predicates rather than
-// re-implementing them and agreeing with themselves (#462).
+// re-implementing them and agreeing with themselves.
 module.exports = {
   FALLBACK_PROTECTED,
   targets,

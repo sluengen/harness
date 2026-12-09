@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
- * May this train land now, and when does its window close (ADR 0024, on the
- * grid ADR 0023 introduced).
+ * May this train land now, and when does its window close.
  *
  * A consumer on the landing train declares an optional `cadence:` block in
  * `harness.yaml`: the train's timetable. Trains depart every `pitch` minutes on
@@ -22,8 +21,8 @@
  * across a daylight-saving gap that is the next real fire, never the slot plus
  * the pitch. `--now` exists for tests. An instant must carry `Z` or an offset:
  * one without would be read in the host's zone, which is the disagreement this
- * file exists to remove. `--run` names the one run there is; ADR 0024 retired
- * ADR 0023's `routine` and `attended` runs, and naming either is a usage error.
+ * file exists to remove. `--run` names the one run there is, `train`; naming any
+ * other, `routine` and `attended` included, is a usage error.
  *
  * Exit codes follow the predicate convention, so `landing-window.js … && push`
  * behaves as today where no cadence is declared:
@@ -42,8 +41,8 @@
  * unreadable refuses, whatever else it returned; falling through to
  * `no-cadence` would land a consumer's runs on top of each other in silence.
  * Validation refuses only what leaves the grid undefined. A key other than
- * `timezone`, `anchor` and `pitch` is ignored, so a block declared under
- * ADR 0023 still reads, whatever its retired keys say.
+ * `timezone`, `anchor` and `pitch` is ignored, so a consumer's existing block
+ * still reads, whatever other keys it carries.
  *
  * **Daylight saving.** Fires are the declared wall times. A wall time a
  * spring-forward gap skips does not fire; one a fall-back repeats fires once, at
@@ -51,7 +50,7 @@
  *
  * Node standard library only, CommonJS, run from the plugin root and never
  * materialized into a consumer (`.claude/rules/scripts.md`). It reads what is —
- * the declaration and the clock — and nothing that passed (ADR 0022 point 3).
+ * the declaration and the clock — and nothing that passed.
  */
 "use strict";
 
@@ -240,7 +239,7 @@ function parse(argv) {
     options[match[1]] = argv[i + 1];
   }
   if (options.run !== "train") {
-    throw new Usage("--run must be train; ADR 0024 retired routine and attended");
+    throw new Usage("--run must be train; there is no routine or attended run");
   }
   const now = options.now === undefined ? Date.now() : instant("--now", options.now);
   if (options.fired === undefined) {
