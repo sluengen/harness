@@ -6645,6 +6645,22 @@ Held by direct review (ADR 0019): the rule is prose, and the follow-ups were rea
 
 **Version class.** The rule loads only in this repo's own sessions, and no command, argument or refusal reason changes. Minor is the floor, and the candidate already carries `37.11.0` against the released `37.10.0`, so the review raises nothing.
 
+### #849: a blocking finding on code is proven by a run, as built
+
+`simple`. Skill text only, with no code and no test.
+
+- `skills/review-discipline/SKILL.md` → *What every finding carries*, the section formerly headed *Every finding has four parts*. The four parts (what, where, why, how) stand for every finding. A blocking finding on code adds a fifth, its proof: the command the reviewer ran and the output that shows the failure, whether a failing test, a repro script or a command's output. A blocking claim about code the reviewer did not run is dropped, whatever its kind, style, naming, structure and a risk that needs a future change to matter included. A missing test for a criterion is proved by breaking the behaviour the criterion names and showing the suite staying green, and a finding repaired in place carries the same proof, with the repair's re-run showing it passing. The report lists the dropped findings as a count with one line each saying why each went unrun. A non-blocking finding on code needs no run, and findings on prose, specs and designs keep the four parts and need no run.
+- `skills/review-discipline/SKILL.md` → *Reviewer obligations* → *Report*. Stage 2 findings carry the parts *What every finding carries* asks of each, the proof where one is owed, and the dropped findings follow as a count with one line each. The skill's `description` names the finding format and the proof a blocking code finding carries, in place of "the four-part finding format".
+- `skills/review/SKILL.md` → step 5 *Report* prints the count of findings dropped for want of a run beside the Stage 2 findings.
+
+The ticket's AC-2 says an unrun finding on code is dropped; the build drops only a blocking one, as the ticket's own *Assumptions* line states, because a non-blocking finding never starts a review cycle on its own.
+
+Held by direct review (ADR 0019) for AC-1 and AC-3, and by one use-probe for AC-2: a fresh reviewer given the edited skill reviewed a one-commit branch seeded with an off-by-one, both blocking findings it raised carried the command it ran and the failing output, and its report listed its dropped findings as a count of zero. **Not measured:** the probe dropped nothing, so the one-line-per-drop shape has not been used, and the skill's `evals/` were not re-run. No eval expectation is made false, since a finding carrying a proof still carries the four parts, but none asserts the proof, and the first eval's input is a patch with no runnable tree, so a reviewer there proves a blocking finding from a command's output over the patch or drops it.
+
+**Left as built.** `skills/review-discipline/SKILL.md` → *Against the proposal's prototype* is unchanged and still makes a screen difference with no reason a blocking finding returned to the builder. The new section does not say whether the build's captures set beside the prototype's count as that finding's proof.
+
+**Version class.** The test is whether a call that used to complete now blocks, or the reverse. No command, argument, verdict or refusal reason changes: a review still ends in PASS, FAIL or DEFER, and what moved is the evidence a blocking code finding needs and one line in the report. The candidate carries `37.11.0` against the released `37.10.0`, and this review raises nothing.
+
 ## Cross-references
 
 - `specs/harness-assumptions.md` — one row per hook, script, skill and agent: what it assumes the model cannot do, and the test that would retire it. Read at every model or host release.
