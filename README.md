@@ -97,7 +97,7 @@ reads its output before claiming anything complete.
 | **Workflows** | 9 | The lifecycle entry points — see below |
 | **Craft skills** | 8 | `engineering`, `architecture`, `authoring`, `review-discipline`, `worktree-isolation`, `work-discovery`, `tracker`, `design-system` — loaded by task, not all at once |
 | **Agent roles** | 5 | `dev`, `reviewer`, `architect`, `steward`, `harness-audit` |
-| **Hooks** | 5 | One refuses: an edit to a test file while the run has locked its tests. Four advise: injection-shaped content on write, a source edit on the default branch or outside a worktree, a push aimed at a branch the repo declares, and a session started on a plugin version behind the published one |
+| **Hooks** | 6 | One refuses: an edit to a test file while the run has locked its tests. Five advise: injection-shaped content on write, a source edit on the default branch or outside a worktree, a comment an edit adds outside the keep-list, a push aimed at a branch the repo declares, and a session started on a plugin version behind the published one |
 
 The hooks are a backstop, not the assurance. The assurance is the repo's gate,
 run and read by an agent in the run, plus the independent review. Branch protection and

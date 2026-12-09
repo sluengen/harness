@@ -20,8 +20,8 @@ dead weight on every other task.
 - Python under `scripts/` — and the design-system token builder, wherever the
   design directory sits — is **standard library only**, and `mypy --strict` passes with
   no ignores.
-- The shipped JavaScript — the five hooks, `scripts/harness-config.js`,
-  `scripts/plugin-version.js` and `scripts/landing-window.js` — has **no dependencies at all**, not even dev ones. It runs from a plugin cache with no install
+- The shipped JavaScript — the six hooks, `scripts/harness-config.js`,
+  `scripts/plugin-version.js`, `scripts/landing-window.js` and `scripts/comment-check.js` — has **no dependencies at all**, not even dev ones. It runs from a plugin cache with no install
   step, so a `require` of anything but a Node builtin or a sibling in the same shipped set
   is a runtime failure in a consumer's repo, not a build error here.
 - **Nothing here is materialized into a consumer repo *and kept refreshed*.** The line

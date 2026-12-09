@@ -1,0 +1,223 @@
+#!/usr/bin/env node
+/**
+ * Comment advisory (PreToolUse: Write|Edit, and Codex apply_patch).
+ *
+ * Warns when an edit adds a comment outside the keep-list, and names the fix.
+ * The judgement is `scripts/comment-check.js`'s, the same detector a gate runs
+ * over a commit range, so the two never disagree. Advisory only: a comment is
+ * neither unrecoverable nor silent, so this never refuses.
+ *
+ * The warning names paths and line numbers and never repeats comment text,
+ * which is payload-derived.
+ */
+"use strict";
+
+/**
+ * Fail open, loudly: the approving payload still goes out, and stderr says this
+ * hook did not run. Built from hook-owned text and `err.message` only.
+ *
+ * @param {string} reason
+ * @param {unknown} err
+ */
+function failOpen(reason, err) {
+  const cause = err && err.message ? String(err.message) : String(err || "no detail");
+  process.stderr.write(
+    `[COMMENT-GUARD] fail-open: ${reason}: ${cause.replace(/\s+/g, " ").slice(0, 200)}\n`
+  );
+}
+
+let codexRuntime = false;
+
+/**
+ * Parse the hook payload, noting whether Codex sent it.
+ *
+ * @returns {object}
+ */
+function readStdin() {
+  try {
+    const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
+    codexRuntime = Object.prototype.hasOwnProperty.call(input, "turn_id");
+    return input;
+  }
+  catch (err) { failOpen("could not parse the hook payload on stdin", err); return {}; }
+}
+
+/**
+ * Load the shared detector from the plugin's `scripts/`.
+ *
+ * @returns {object|null}
+ */
+function loadDetector() {
+  try { return require("../scripts/comment-check.js"); }
+  catch (err) { failOpen("could not load the comment detector", err); return null; }
+}
+
+/**
+ * The file's text, or null where it cannot be read. A missing file is an
+ * answer, not a fault, so this stays silent.
+ *
+ * @param {string} file
+ * @returns {string|null}
+ */
+function readText(file) {
+  const fs = require("fs");
+  try { return fs.readFileSync(file, "utf8"); } catch { return null; }
+}
+
+/**
+ * `text` with `oldText` replaced by `newText`, or null where it does not occur.
+ *
+ * @param {string} text
+ * @param {string} oldText
+ * @param {string} newText
+ * @param {boolean} all
+ * @returns {string|null}
+ */
+function afterEdit(text, oldText, newText, all) {
+  if (!oldText || !text.includes(oldText)) return null;
+  return all ? text.split(oldText).join(newText) : text.replace(oldText, () => newText);
+}
+
+/**
+ * The before and after texts of each file a Codex patch touches.
+ *
+ * @param {string} patch
+ * @param {string} cwd
+ * @returns {{file: string, before: string, after: string}[]}
+ */
+function patchPairs(patch, cwd) {
+  const path = require("path");
+  const pairs = [];
+  let current = null;
+  let hunk = null;
+  const flush = () => {
+    if (!current || !hunk) { hunk = null; return; }
+    const oldText = hunk.old.join("\n");
+    const newText = hunk.new.join("\n");
+    const applied = current.text === null ? null : afterEdit(current.text, oldText, newText, false);
+    if (applied === null) pairs.push({ file: current.file, before: oldText, after: newText });
+    else current.text = applied;
+    hunk = null;
+  };
+  const close = () => {
+    flush();
+    if (current && current.text !== null && current.text !== current.original) {
+      pairs.push({ file: current.file, before: current.original, after: current.text });
+    }
+    current = null;
+  };
+  for (const row of String(patch).split("\n")) {
+    if (row.startsWith("*** Add File: ")) {
+      close();
+      pairs.push({ file: row.slice(14), before: "", after: "" });
+      current = { file: row.slice(14), added: pairs[pairs.length - 1], text: null };
+    } else if (row.startsWith("*** Update File: ")) {
+      close();
+      const file = row.slice(17);
+      const text = readText(path.resolve(cwd, file));
+      current = { file, text, original: text };
+    } else if (row.startsWith("***")) {
+      close();
+    } else if (current && current.added) {
+      if (row.startsWith("+")) current.added.after += row.slice(1) + "\n";
+    } else if (current && row.startsWith("@@")) {
+      flush();
+      hunk = { old: [], new: [] };
+    } else if (current) {
+      if (!hunk) hunk = { old: [], new: [] };
+      const mark = row[0];
+      if (mark === " " || mark === "-") hunk.old.push(row.slice(1));
+      if (mark === " " || mark === "+") hunk.new.push(row.slice(1));
+    }
+  }
+  close();
+  return pairs;
+}
+
+/**
+ * The before and after texts this tool call would produce.
+ *
+ * @param {object} input
+ * @returns {{file: string, before: string, after: string}[]}
+ */
+function pairsFor(input) {
+  const ti = input.tool_input || {};
+  const cwd = input.cwd || process.cwd();
+  if (input.tool_name === "apply_patch") return patchPairs(ti.command || "", cwd);
+  const file = String(ti.file_path || "");
+  if (!file) return [];
+  const disk = readText(require("path").resolve(cwd, file));
+  if (input.tool_name === "Write") {
+    return typeof ti.content === "string" ? [{ file, before: disk || "", after: ti.content }] : [];
+  }
+  const oldText = String(ti.old_string || "");
+  const newText = String(ti.new_string || "");
+  const applied = disk === null ? null : afterEdit(disk, oldText, newText, ti.replace_all === true);
+  if (applied === null) return [{ file, before: oldText, after: newText }];
+  return [{ file, before: disk, after: applied }];
+}
+
+/**
+ * A path fit to show: relative to `cwd` where it sits under it, odd bytes masked.
+ *
+ * @param {string} file
+ * @param {string} cwd
+ * @returns {string}
+ */
+function shown(file, cwd) {
+  const path = require("path");
+  const rel = path.relative(cwd, path.resolve(cwd, file));
+  const name = rel && !rel.startsWith("..") ? rel : file;
+  return name.replace(/[^A-Za-z0-9._/-]/g, "?").slice(0, 120);
+}
+
+/**
+ * Decide, and deliver the advisory or the host's empty answer.
+ */
+function main() {
+  const input = readStdin();
+  const tool = input.tool_name || "";
+  if (tool !== "Write" && tool !== "Edit" && tool !== "apply_patch") return done(null, codexRuntime);
+  const detector = loadDetector();
+  if (!detector) return done(null, codexRuntime);
+  const cwd = input.cwd || process.cwd();
+  const places = [];
+  for (const pair of pairsFor(input)) {
+    const found = detector.addedComments(pair.file, pair.before, pair.after) || [];
+    for (const f of found) places.push(`${shown(pair.file, cwd)}:${f.line}`);
+  }
+  if (!places.length) return done(null, codexRuntime);
+  const listed = places.slice(0, 5).join(", ") + (places.length > 5 ? `, and ${places.length - 5} more` : "");
+  done(
+    `[COMMENT-GUARD] This edit adds ${places.length} comment(s) outside the keep-list: ${listed}. ` +
+    "A comment stays only as a doc comment on a public interface, a tool directive, licence text, " +
+    `or behaviour forced from outside the repo. ${detector.FIXES} Advisory only: the edit goes ahead.`,
+    codexRuntime
+  );
+}
+
+/**
+ * Deliver the advisory inside `hookSpecificOutput` for both hosts; when there
+ * is none, Claude Code gets a pass-through object and Codex an empty stdout.
+ *
+ * @param {string|null} additionalContext
+ * @param {boolean} codex
+ */
+function done(additionalContext, codex) {
+  if (additionalContext) {
+    process.stdout.write(JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: "PreToolUse",
+        additionalContext,
+      },
+    }));
+    return;
+  }
+  if (codex) return;
+  process.stdout.write(JSON.stringify({ continue: true }));
+}
+
+try { main(); } catch (err) {
+  failOpen("crashed before it could decide", err);
+  if (!codexRuntime) process.stdout.write(JSON.stringify({ continue: true }));
+}
