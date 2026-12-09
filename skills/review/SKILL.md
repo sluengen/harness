@@ -32,7 +32,7 @@ The three verdicts are the spine's, and this step handles all three.
 - *DEFER.* The tree carries nothing blocking, but the ticket cannot ship as scoped without the operator's call. Hold it through `tracker`'s `hold` operation with the `input` label and the reason in the comment, and route every out-of-scope finding by the class split `review-discipline` owns (*Bugs are filed; improvements are proposed*), which is also where the filing rules for each class live. **Do not merge** — a DEFER binds no tree to an integration, and the ticket stays held until the operator answers.
 
 ### 5. Report
-Print the verdict, Stage 1 result per acceptance criterion, Stage 2 findings placed in `review-discipline`'s 2×2 with what happened to each — there is no Proposals section and a review proposes nothing (`review-discipline` → *Bugs are filed; improvements are proposed*) — the verification output, and the reviewer's *visual-evidence line*: consulted, or not consulted with its reason (`review-discipline` → *Reviewer obligations* owns the reasons).
+Print the verdict, Stage 1 result per acceptance criterion, Stage 2 findings placed in `review-discipline`'s 2×2 with what happened to each, the count of findings dropped for want of a run — there is no Proposals section and a review proposes nothing (`review-discipline` → *Bugs are filed; improvements are proposed*) — the verification output, and the reviewer's *visual-evidence line*: consulted, or not consulted with its reason (`review-discipline` → *Reviewer obligations* owns the reasons).
 
 ## Note
 On PASS this command leaves the branch review-clean and the canonical spec updated, but does not merge. Integration and ticket-closing belong to `/promote` and the repo's branch model (`harness.yaml` → `branches:`).
