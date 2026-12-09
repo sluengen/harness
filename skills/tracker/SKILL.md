@@ -13,7 +13,7 @@ operations, their postconditions, and the sequencing a breakdown has to carry.
 | `tracker:` | Load | Address |
 |---|---|---|
 | `github` | [`references/github.md`](references/github.md) | `github.repo`, `github.project` |
-| `linear` | [`references/linear.md`](references/linear.md) | `repo.project`; the team is resolved at runtime from the workspace-scoped token, and `tracker_address.team` is read **only** where that query returns more than one team (#592) |
+| `linear` | [`references/linear.md`](references/linear.md) | `repo.project`; the team is resolved at runtime from the workspace-scoped token, and `tracker_address.team` is read **only** where that query returns more than one team |
 | `none` | nothing | degrade to specs and session reports, and say which steps were skipped |
 
 A workflow calls an operation by name; the reference says how that backend
@@ -185,11 +185,11 @@ wrote the claim, so a held ticket's claim finds nobody live. **A run about to
 claim re-reads the ticket immediately before the write, and stops on a live claim
 it did not write**, having written nothing: two runs that each read Todo minutes
 apart otherwise both claim and both build, and the second learns of the first
-only when its push is refused (CAL-2162, 2026-10-09). `/build` owns the stop and
+only when its push is refused. `/build` owns the stop and
 the one exception to it. **A claim from this host is fresh** when it is live and
 its `host:` line carries a boot id and equals the line this run would write. The name alone
 cannot tell machines apart: Claude Code's cloud sessions all print `vm`, each on
-its own kernel with its own boot id (three measured, #761), so two of them never
+its own kernel with its own boot id, so two of them never
 match, while a machine that persists matches its own earlier runs until a reboot
 ends them. A line with no boot id, written before the boot id was recorded or on
 a host that exposes none, is never fresh from this host. A claim older than
@@ -228,7 +228,7 @@ a given clearing pass selects is that pass's business, not this operation's.
 
 ## `park` and `parked` — reviewed work waiting for the train
 
-Parked is a ticket condition beside held (ADR 0024): a builder that reaches PASS
+Parked is a ticket condition beside held: a builder that reaches PASS
 in a repo on the landing train leaves the ticket for the train, which lands
 everything parked. **It is not a hold.** The loop owns parked work and no human
 is asked anything, so `park` never assigns, and a ticket that is both parked and

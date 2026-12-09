@@ -1,6 +1,6 @@
 ---
 name: routine
-description: "/routine — one unattended tick of the build loop: discover the next wholly actionable ticket on the Build queue, build it through `/build`, land it through `/promote` exactly as the repo's branch model declares, close it. Use when the operator says `/routine`, \"run a tick\", or \"work the queue\". It picks its own ticket, so reach for `/build <TICKET>` to build a named one. It pushes no branch but the integration branch, and holds the ticket rather than forcing past a red gate, a stuck review, or a merge a human owes. Where the repo declares a `cadence:`, a tick parks its ticket at PASS instead of landing it, and `/routine train` is the scheduled landing train that lands everything parked. Reachable by an unattended scheduled run: this skill is the versioned home of the prompt such a run pastes, so `disable-model-invocation` is deliberately not set here — it would refuse the caller the command exists for (#564)."
+description: "/routine — one unattended tick of the build loop: discover the next wholly actionable ticket on the Build queue, build it through `/build`, land it through `/promote` exactly as the repo's branch model declares, close it. Use when the operator says `/routine`, \"run a tick\", or \"work the queue\". It picks its own ticket, so reach for `/build <TICKET>` to build a named one. It pushes no branch but the integration branch, and holds the ticket rather than forcing past a red gate, a stuck review, or a merge a human owes. Where the repo declares a `cadence:`, a tick parks its ticket at PASS instead of landing it, and `/routine train` is the scheduled landing train that lands everything parked. Reachable by an unattended scheduled run: this skill is the versioned home of the prompt such a run pastes, so `disable-model-invocation` is deliberately not set here — it would refuse the caller the command exists for."
 model: inherit
 effort: high
 ---
@@ -11,7 +11,7 @@ The portable plugin root is two directories above this SKILL.md. Resolve embedde
 
 Usage: `/routine` (no arguments — discovery picks the ticket), or `/routine train` (the land-only tick, in a repo that declares a `cadence:`; see *The train*)
 
-One tick of the unattended build loop: discover the next actionable ticket, build it, ship it, close it. This is the versioned home of the standing prompt that scheduled runs paste; a scheduled run should say no more than "run `/routine` in `<repo path>`". It is deliberately not a mode of `/build` — `/build` builds one named ticket; this command owns discovery, the standing branch authorisation, and the hold rule (ADR 0015).
+One tick of the unattended build loop: discover the next actionable ticket, build it, ship it, close it. This is the versioned home of the standing prompt that scheduled runs paste; a scheduled run should say no more than "run `/routine` in `<repo path>`". It is deliberately not a mode of `/build` — `/build` builds one named ticket; this command owns discovery, the standing branch authorisation, and the hold rule.
 
 ## Steps
 
@@ -21,14 +21,14 @@ One tick of the unattended build loop: discover the next actionable ticket, buil
 
 ## On a cadence
 
-Where `harness.yaml` declares a `cadence:` (ADR 0024), builders never land: every tick parks its ticket at PASS and one train lands everything parked. With no `cadence:` block none of this applies, and the tick is exactly the three steps above.
+Where `harness.yaml` declares a `cadence:`, builders never land: every tick parks its ticket at PASS and one train lands everything parked. With no `cadence:` block none of this applies, and the tick is exactly the three steps above.
 
 - **Skip on a fresh claim from this host.** Before discovery, read the claims on every In Progress and In Review ticket; where one is fresh from this host (`tracker` → *The andon cord*), another run is live on this machine. Report the ticket, its claim's age and its branch, and stop: two runs contending for one machine is the overlap the cadence exists to remove.
 - **Step 3 parks.** `/promote` parks the ticket rather than landing it, so a builder tick never waits for a window, never lands parked work, and never pushes the integration branch. The WIP limit already bounds how much can wait for the train, because a parked ticket stays In Review and counts against it.
 
 ## The train
 
-`/routine train` is the landing train, the land-only tick ADR 0024 adds. Schedule it on the cadence's grid, at the anchor every pitch in the declared zone, on the host whose gate should land everything; ADR 0024 puts it in the cloud, and the scheduler is the consumer's. It builds nothing, runs no discovery, and skips no claim.
+`/routine train` is the landing train, the land-only tick. Schedule it on the cadence's grid, at the anchor every pitch in the declared zone, on the host whose gate should land everything — the cloud, so that no builder's machine spends its time landing — and the scheduler is the consumer's. It builds nothing, runs no discovery, and skips no claim.
 
 1. **Land.** Run `/promote parked`. It owns the departure, the window, the boarding, the batch, ejection and the cord (`/promote` → *The landing train*). With no `cadence:` declared it reports that the repo runs no train, and the tick ends there.
 2. **Report** what the train did: landed (ticket, commit), ejected (ticket, cause), held, left out and what moved, left parked and why, park branches landed (branch, commit), landed earlier, the count of landed branches awaiting operator cleanup, and left where they are and why, the departure, `closes`, the gates' durations, each gate the train's fit check did not run with the time left and the comparable gate, and any cord filed or extended. An empty train is a clean outcome, not a failure.

@@ -53,9 +53,7 @@ rules, one reference. `pass` means *the run holds green certification over the
 tree in hand and may proceed*, which is why the `authority` field carries the
 difference: at `/build` the **reviewer** certifies it as a verdict, at `/promote`
 the **gate** certifies it over the rebased tree against the verdict already on
-record. #623 retired `reconcile` — renamed to `rebase` and moved ahead of the
-review — and `delta_review` outright, which existed only to re-read bytes the
-post-review reconcile admitted.
+record.
 
 **`tests` and `implement` are separate stages, and that is the whole mechanism.**
 Law 7 forbids editing a test *while implementing against it*, so locking at the

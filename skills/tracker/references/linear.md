@@ -60,7 +60,7 @@ Linear's GitHub integration links an issue to a PR when the ticket id appears in
 curl -sS -X POST https://api.linear.app/graphql
 ```
 
-So one rule approves them all: `Bash(curl -sS -X POST https://api.linear.app/graphql *)`, in the consuming repo's own `.claude/settings.json`. That file is the only settings file a cloud session reads, and nothing installs the rule for the repo. The host refuses two shapes before it consults any rule: a shell function wrapping the call, and a shell variable expanded on the command line (#747 measured both). No recipe here does either, outside the one path below that cannot avoid it.
+So one rule approves them all: `Bash(curl -sS -X POST https://api.linear.app/graphql *)`, in the consuming repo's own `.claude/settings.json`. That file is the only settings file a cloud session reads, and nothing installs the rule for the repo. The host refuses two shapes before it consults any rule: a shell function wrapping the call, and a shell variable expanded on the command line. No recipe here does either, outside the one path below that cannot avoid it.
 
 **Choose the path by probing, never by looking at the key.** Three paths reach Linear. Probe them in this order with `query { viewer { id } }`, and use the first one that answers for every call in the run:
 
@@ -88,7 +88,7 @@ So one rule approves them all: `Bash(curl -sS -X POST https://api.linear.app/gra
 
 Never echo or commit the key; the env file must be gitignored. The read strips one layer of matching single or double quotes and keeps any `=` inside the value. An empty read is no key, never a token.
 
-**Read the env file with `sed`, never `source` it.** Until #639 this step read `set -a && source .env && set +a`, and it caused two observed failures, each a property of `source` rather than of any particular file:
+**Read the env file with `sed`, never `source` it.** Sourcing it — `set -a && source .env && set +a` — fails in two ways, each a property of `source` rather than of any particular file:
 
 - **Sourcing destroys a working credential.** An env file is gitignored and seeded from a committed `.env.example`, so it routinely carries an empty `LINEAR_API_KEY=` placeholder. Where the host injects the real key, sourcing overwrites it with the empty string and Linear answers **401** on the first call. That failure is silent in the direction that costs most: an agent appending a ledger entry or posting a comment gets an error it may not read closely, and *"I recorded that"* is a claim the next reader has no reason to doubt. Two agents in one observed run reached opposite conclusions about whether a tracker write had landed. It also reaches the run's ticket **reads**, not only its writes.
 - **Sourcing executes the file.** An unquoted value carrying a backtick, `$( )` or a redirect is run rather than assigned, on a gitignored file the agent did not write and no review saw. The `sed` above assigns text whatever the file holds: a value of `` `touch /tmp/x` `` comes back as those literal characters, and nothing runs.
@@ -312,7 +312,7 @@ empty cord answer.
 The append is three operations this file already has: a label-scoped issue query
 to find the standing issue, `issueCreate` to open it once, `commentCreate` to
 append. Find it by the `improvement-ledger` label; when that search is empty,
-search the pre-#547 `proposals-ledger` label and migrate the hit
+search the legacy `proposals-ledger` label and migrate the hit
 (`issueUpdate` with the resolved new label id, and the old one dropped) rather
 than opening a second ledger.
 
