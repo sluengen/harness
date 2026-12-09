@@ -7,13 +7,18 @@ a ticket, not a retry.
 
 ## Argument resolution
 
-Each word resolves against this repo's `harness.yaml` `branches:` roles first,
-falling back to a literal branch ref:
+Resolve each word with the shared configuration reader, never by reading
+`harness.yaml` yourself:
 
-1. If the word is one of the three canonical role keys — `integration`,
-   `staging`, `release` — and `harness.yaml` defines that role, resolve to the
-   branch name it names.
-2. Otherwise, use the word itself as a literal branch ref.
+```bash
+node <plugin-root>/scripts/harness-config.js --repo <checkout> branch <word>
+```
+
+It prints the branch a canonical role key (`integration`, `staging`,
+`release`) names where the repo declares that role, and the word itself
+otherwise. **Exit 2 stops the hop**: a configuration source could not be read,
+so a role key cannot be told from a literal ref, and guessing could push the
+wrong branch.
 
 ## The loop
 
@@ -32,9 +37,16 @@ falling back to a literal branch ref:
    - `<dst>` is an *intermediate* branch (e.g. `staging`): push the merged
      tree directly to the target ref. No PR — the gate already made the call.
    - `<dst>` is the *release* branch (e.g. `main`): check whether the merge is
-     *content-trivial*: `<dst>`, relative to its merge base with `<src>`,
-     contributes no content, so the merge's tree equals `<src>`'s own tip tree.
-     A protected release branch's required check usually comes from a push to
+     *content-trivial*: `<dst>` contributes no content, so the merge's tree
+     equals `<src>`'s own tip tree. Compute it over the refs step 1 fetched:
+
+     ```bash
+     node <plugin-root>/scripts/content-trivial.js --repo <worktree> origin/<dst> origin/<src>
+     ```
+
+     It prints `content-trivial: true` or `content-trivial: false`; exit 2 is
+     a conflict or a ref that resolves to nothing, and stops the hop as step 2
+     does. A protected release branch's required check usually comes from a push to
      a named branch or a PR against particular bases, so a synthetic head may
      never get one; a PR whose head is `<src>` inherits the check its tip
      already carries.
