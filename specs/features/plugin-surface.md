@@ -6825,6 +6825,25 @@ Held by direct review against the classified list on the ticket, by `git grep` f
 
 No command, argument or refusal reason changes. Every obligation the body dropped is carried by the spine, a template, `engineering`, `review-discipline`, or a reference behind a pointer, and every cited heading resolves. The candidate carries `38.0.0` against the released `37.10.0`, and this review raises nothing.
 
+### #859: the claim line and the claim status, scripted, as built
+
+`complex`. One new shipped script, one new reader export, and the tracker's claim passage rewritten to call the script. `scripts/claim.js` owns the claim format, the status vocabulary and the exit codes; its header comment states them.
+
+- `claim.js line --run <id> --branch <b>` prints the claim comment body: the run, the instant taken (UTC, to the second, `Z`), the branch, and `host: <name> <boot id>`. The name is the host name up to its first dot. The boot id is `/proc/sys/kernel/random/boot_id`, else `sysctl -n kern.bootsessionuuid`, trimmed; where neither reads non-empty, the line is `host: <name>`. The CLI always reads the real host. The exported `hostLine(sources)` takes stub sources and is what the tests drive.
+- `claim.js status` takes the claim comment's own timestamp, the ticket's state, `--held`, `--parked` (a `park` comment later than the claim) and the claim's `host:` line, and prints one JSON line. With no `--claimed-at` the status is `none`. With one, the state (one of the contract's ticket states), held and parked are all required, so an omitted fact is a usage error. The answer is decided in this order: a later park, a hold, or a state other than In Progress and In Review gives `released`; otherwise an age below `loop.cord_claim_minutes` gives `live`, and an age at or above it gives `stale`. A timestamp ahead of the clock counts as age 0. `fresh` is true only for `live` where the given `host:` line, trimmed, carries a token after the name and equals this host's line (the exported `sameBoot`).
+- Both commands read the bound before anything else, through `declaredLoop(top, onUnreadable)` in `scripts/harness-config.js`, which reads the `loop:` map over every configuration source, as `declaredBranches` and `declaredPaths` do. A missing key answers `undeclared`, as JSON on stdout with exit 2, for `line` as well as `status`. An unreadable source or a value that is not a positive whole number answers `invalid` in the same way.
+- `skills/tracker/SKILL.md` → *The andon cord*, at *Starting or resuming a ticket claims it*, names both commands and gives the meaning of each status and of `fresh`. `released` is new vocabulary there. `skills/tracker/references/claims.md` names the script as the source of the boot id and of freshness. `.claude/rules/scripts.md`, `scripts/package.json` and `specs/harness-assumptions.md` list the script.
+
+Held by `tests/unit/test_claim_script.py`, which runs the CLI against a fixture checkout per case, drives `hostLine` and `sameBoot` directly, and reads this repo's own bound in `test_this_repo_declares_its_bound`. `EXPECTED_EXPORTS` in `tests/unit/test_retired_enforcement_surface.py` names `declaredLoop`.
+
+**Differences from the change spec:** none in the contract. The builder wrote the design on the ticket because no `architect` could be dispatched, and the review accepted it. Its decision that `released` outranks `stale` changes what two readers see. An old claim on a parked In Review ticket reads `released`, so it is not among the claims `work-discovery` → *Stale runs* reports as stale or absent; only a repo with a `cadence:` writes `park` comments. An old claim on a ticket back in Todo also reads `released`, so a run that claims it names no superseded claim.
+
+**Left as built**, noted at review and not blocking: the comment above `EXPECTED_EXPORTS` in `tests/unit/test_retired_enforcement_surface.py` names the consumers of the three earlier exports and not `declaredLoop`'s.
+
+### The cycle's version class: minor, no raise, for #859
+
+The change adds a script and a reader export, and no existing command, argument or refusal reason changes. The candidate carries `38.0.0` against the released `37.10.0` (`scripts/plugin-version.js` reports `already-ahead`), and this review raises nothing.
+
 ## Cross-references
 
 - `specs/harness-assumptions.md` — one row per hook, script, skill and agent: what it assumes the model cannot do, and the test that would retire it. Read at every model or host release.
