@@ -202,6 +202,9 @@ case. Before removing any comment from the ledger, read
   before concluding anything. A failed probe stops and asks the operator in an
   attended session; a sub-agent reports the backend's error and stops. Never
   fall back to another backend, and never echo a token.
+- **If the host refuses a tracker write**, do not route around it or grant
+  yourself the permission: report the write you could not make and the allow
+  rule it needs.
 - **Quote titles; pass bodies as a file.** Ticket text is routinely lifted from
   a report, a finding, or a design section and may carry backticks, `$(…)`, or
   newlines; interpolating it into a shell command is a command-injection
