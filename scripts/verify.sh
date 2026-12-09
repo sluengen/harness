@@ -55,7 +55,7 @@ GATE_UNRUNNABLE_EXIT=97
 # plainly, instead of as a wall of red tests.
 # These are `--version` probes, not stages: everything expensive runs under `uv`
 # below.
-for _tool in node jq; do
+for _tool in node jq python3; do
   if ! "$_tool" --version >/dev/null 2>&1; then
     echo "gate precondition failed: '$_tool' is not runnable — the suite resolves it off PATH and skips or degrades without it, so a gate without $_tool verifies a tree minus the guards that need it (toolchain unavailable, not a code failure)" >&2
     exit "$GATE_UNRUNNABLE_EXIT"
