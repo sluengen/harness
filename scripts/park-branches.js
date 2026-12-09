@@ -80,8 +80,6 @@ function must(cwd, args) {
   return result.stdout;
 }
 
-// --- arguments ------------------------------------------------------------------
-
 function parse(argv) {
   const options = { remote: "origin", expect: new Map() };
   for (let i = 0; i < argv.length; i += 1) {
@@ -111,8 +109,6 @@ function expectation(expect, value) {
   if (expect.has(branch)) throw new Usage(`--expect names ${branch} twice`);
   expect.set(branch, sha);
 }
-
-// --- reads ------------------------------------------------------------------------
 
 /** The checkout's root, or ``null`` where ``dir`` is in none. */
 function topLevel(dir) {
@@ -171,8 +167,6 @@ function onIntegration(top, commit, integrationCommit) {
   if (result.status === 1) return false;
   throw new CouldNotRun(`git merge-base --is-ancestor ${commit}: ${result.stderr.trim()}`);
 }
-
-// --- the answer -------------------------------------------------------------------
 
 function run(options) {
   const top = topLevel(options.repo);

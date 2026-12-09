@@ -398,9 +398,9 @@ function declaredCadence(top, onUnreadable) {
 }
 
 // The public surface is three readers, each with a runtime caller.
-// `declaredBranches` serves the push-target advisory, `plugin-version.js` and
-// `park-branches.js`; `declaredPaths` serves the test lock; `declaredCadence`
-// serves `landing-window.js`. Nothing else is exported: an export with neither a caller
+// `declaredBranches` serves the push-target advisory and `plugin-version.js`;
+// `declaredPaths` serves the test lock; `declaredCadence` serves
+// `landing-window.js`. Nothing else is exported: an export with neither a caller
 // nor a contract is a maintenance obligation for nobody.
 //
 // **Narrow, not loose.** Each is read by a guard deciding something, so every
