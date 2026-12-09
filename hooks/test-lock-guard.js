@@ -224,6 +224,30 @@ function governs(rel, roots, globs) {
   return globs.some((glob) => glob.test(base));
 }
 
+/** The declaration at ``top`` as ``{state, roots, globs}``.
+ *
+ * ``state`` is ``ok``, ``absent`` (no test root declared), ``unreadable`` (the
+ * reader refused a source, or could not be loaded, which ``config`` of null
+ * stands for) or ``unusable`` (``paths.test_files`` declared but not usable).
+ * Every state but ``ok`` carries no roots, so nothing is governed in it. This is
+ * the one definition of the governed set; ``scripts/lock-coverage.js`` reads it
+ * here rather than restating it.
+ */
+function declaration(config, top) {
+  const none = (state, source) => ({ state, roots: [], globs: null, source });
+  if (!config) return none("unreadable", "the shared configuration reader");
+  let unreadable = null;
+  const declared = config.declaredPaths(top, (source) => {
+    if (unreadable === null) unreadable = path.basename(source);
+  });
+  if (unreadable !== null) return none("unreadable", unreadable);
+  const roots = testRoots(declared && declared.tests);
+  if (!roots.length) return none("absent", null);
+  const globs = testFileGlobs(declared && declared.test_files);
+  if (globs === false) return none("unusable", null);
+  return { state: "ok", roots, globs, source: null };
+}
+
 /** ``{roots, globs}`` for the repo at ``top``, or null to leave the lock inactive.
  *
  * **The reader is loud, so this hook listens.** ``declaredPaths`` reports every
@@ -240,27 +264,20 @@ function governs(rel, roots, globs) {
  */
 function governedSet(config, top) {
   if (!config) return null;
-  // Latched: the reader walks up to four sources and may report more than once,
-  // and this hook's notices are one line by convention.
-  let unreadable = null;
-  const declared = config.declaredPaths(top, (source) => {
-    if (unreadable === null) unreadable = path.basename(source);
-  });
-  if (unreadable !== null) {
-    failOpen("could not read the paths declaration, so the test lock is inactive", unreadable);
+  const declared = declaration(config, top);
+  if (declared.state === "unreadable") {
+    failOpen("could not read the paths declaration, so the test lock is inactive", declared.source);
     return null;
   }
-  const roots = testRoots(declared && declared.tests);
-  if (!roots.length) return null;
-  const globs = testFileGlobs(declared && declared.test_files);
-  if (globs === false) {
+  if (declared.state === "unusable") {
     failOpen(
       "could not use the declared paths.test_files globs, so the test lock is inactive",
       "basename globs only, and none may contain a slash"
     );
     return null;
   }
-  return { roots, globs };
+  if (declared.state !== "ok") return null;
+  return { roots: declared.roots, globs: declared.globs };
 }
 
 /** ``p`` with every symlink in its existing part resolved.
@@ -410,7 +427,11 @@ function failOpen(reason, err) {
   process.stderr.write(`${TAG} fail-open: ${reason}: ${cause.replace(/\s+/g, " ").slice(0, 200)}\n`);
 }
 
-try { main(); } catch (err) {
-  failOpen("crashed before it could decide", err);
-  if (!codexRuntime) process.stdout.write(JSON.stringify({ continue: true }));
+module.exports = { declaration, governs };
+
+if (require.main === module) {
+  try { main(); } catch (err) {
+    failOpen("crashed before it could decide", err);
+    if (!codexRuntime) process.stdout.write(JSON.stringify({ continue: true }));
+  }
 }

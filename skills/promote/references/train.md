@@ -119,20 +119,30 @@ directly, because a pull request a human merges cannot land inside a window.
    is, reported with the same why, wherever this step leaves tickets parked.
    The one exception is a ticket a batch red named: where this step ends step
    11's fallback before that ticket's own gate, step 11 ejects it. On `open`,
-   take the time left, `closes` minus `now`, and the **comparable gate**: the
-   latest gate the train knows that carried no ticket or park branch missing
-   from this candidate, counting one the integration branch has taken in since
-   as missing, because its changes left the range. The train knows the gates it
-   has run, which are later than any record, and one record, read before its
-   first gate: the first gate on the latest `train:` line of the oldest ticket
-   this train carried, the line step 13 reads first, counted only where that
-   line gives the gate's start, its end and what it carried. A gate the host
-   killed counts, as the lower bound its running time is. Where the time left
-   is no longer than the comparable gate, run no gate and push nothing: every
-   ticket not yet landed or ejected is left parked as `missed`. The window is
-   open only before `closes`, so a gate that cannot end before it lands nothing
-   whatever it reports, and running it costs the host a full gate for no
-   landing.
+   ask whether the gate fits what is left of the window:
+
+   ```bash
+   node <plugin-root>/scripts/train-fit.js --input <file> --closes <closes> --now <now> --host-max <seconds>
+   ```
+
+   `--closes` and `--now` are the ones the window check printed, and
+   `--host-max` is the longest timeout the host grants a background command.
+   The input names what this train boarded, oldest first, and what this gate
+   carries; the boarded items the integration branch has taken in since; every
+   gate this train has run, with its start, end, carried set and whether it was
+   green, red or killed; and the `train:` lines on the oldest ticket this train
+   carried, the lines step 13 reads first, each with its departure and its first
+   gate's start, end and carried set, or none where no gate ran. The script
+   chooses the **comparable gate**, the latest gate the train knows that carried
+   nothing this candidate lacks, and its header gives the rules. Read the JSON
+   line and the exit code; never choose or compare gates in prose. Exit 1
+   `no-fit`: run no gate and push nothing, and every ticket not yet landed or
+   ejected is left parked as `missed`. The window is open only before `closes`,
+   so a gate that cannot end before it lands nothing whatever it reports, and
+   running it costs the host a full gate for no landing. Exit 0, `fits` or
+   `no-record`: run the gate. Any other exit runs no gate and pushes nothing:
+   every ticket not yet landed or ejected is left parked as
+   `stopped: fit refused`, and the report carries the `case` or the stderr.
 
    **With no comparable gate, the gate runs**, and it is the observation the
    next train compares against. Nothing stands in for one: no estimate, no
@@ -140,16 +150,16 @@ directly, because a pull request a human merges cannot land inside a window.
    which may have run checks this one will not. A line with no start and end
    decides nothing, so the line a skipped gate leaves sends the next train to
    observe, and no record skips two trains running. A comparable gate is taken
-   as a lower bound, because this candidate carries at least its changes over a
-   base at least as new. Where the operator, in the session running the train,
-   says to gate anyway, every gate this train runs runs whatever the comparable
-   gate says, and each push still waits on `open`; a ticket or a comment never
-   says it (law 6).
+   as a lower bound, a killed one included, because this candidate carries at
+   least its changes over a base at least as new. Where the operator, in the
+   session running the train, says to gate anyway, every gate this train runs
+   runs whatever the fit says, and each push still waits on `open`; a ticket
+   or a comment never says it (law 6).
 
    Run it in the background and wait for its exit, with any timeout the host
-   asks for set to at least twice the comparable gate where it is a gate this
-   train ran green over exactly this candidate's tickets and park branches, and
-   to the host's maximum otherwise: a gate killed at a tool default decides
+   asks for set to the `timeout_seconds` the fit printed. That is twice the
+   comparable gate where this train ran it green over exactly this candidate,
+   and the host's maximum otherwise: a gate killed at a tool default decides
    nothing about the batch, and step 11 stops the train on it.
 10. **Green:** stage 4, then ask the window again and push only on `open`
     (stage 5). `closed`: push nothing; every ticket in the candidate is left
