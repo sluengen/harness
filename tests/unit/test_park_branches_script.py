@@ -77,9 +77,7 @@ class Fixture:
         self.bare = tmp_path / "remote.git"
         subprocess.run(["git", "init", "-q", "--bare", str(self.bare)], check=True)
         self.writer = tmp_path / "writer"
-        subprocess.run(
-            ["git", "init", "-q", f"--initial-branch={integration}", str(self.writer)], check=True
-        )
+        subprocess.run(["git", "init", "-q", "-b", integration, str(self.writer)], check=True)
         (self.writer / "harness.yaml").write_text(f"branches:\n  integration: {integration}\n")
         _git(self.writer, "add", "harness.yaml")
         _git(self.writer, "commit", "-q", "-m", "base")
@@ -210,6 +208,19 @@ def test_a_branch_pushed_to_since_boarding_is_moved_even_when_its_boarded_commit
     assert entries["park/a"] == {"branch": "park/a", "commit": c2, "expected": c1, "state": "moved"}
     assert entries["park/b"]["state"] == "landed"
     assert entries["park/c"]["state"] == "open"
+
+
+def test_moved_wins_over_landed_when_the_new_tip_is_on_the_integration_branch(fx: Fixture) -> None:
+    c1 = fx.park("park/a")
+    c2 = fx.push_onto("park/a")
+    fx.land(c2)  # the new tip lands; the train only read c1
+
+    code, payload, _, stderr = fx.run("--expect", f"park/a={c1}")
+
+    assert code == 0, stderr
+    assert payload["branches"] == [
+        {"branch": "park/a", "commit": c2, "expected": c1, "state": "moved"}
+    ]
 
 
 # --- the rest of the contract -------------------------------------------------------
