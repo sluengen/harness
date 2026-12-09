@@ -158,7 +158,8 @@ function pairsFor(input) {
 }
 
 /**
- * A path fit to show: relative to `cwd` where it sits under it, odd bytes masked.
+ * A path fit to show: relative to `cwd` where it sits under it, odd bytes masked,
+ * and its tail kept when it is long.
  *
  * @param {string} file
  * @param {string} cwd
@@ -168,7 +169,8 @@ function shown(file, cwd) {
   const path = require("path");
   const rel = path.relative(cwd, path.resolve(cwd, file));
   const name = rel && !rel.startsWith("..") ? rel : file;
-  return name.replace(/[^A-Za-z0-9._/-]/g, "?").slice(0, 120);
+  const masked = name.replace(/[^A-Za-z0-9._/-]/g, "?");
+  return masked.length > 120 ? "..." + masked.slice(-117) : masked;
 }
 
 /**
