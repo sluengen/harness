@@ -62,21 +62,44 @@ board nobody can read; attempting costs one call.
 
 Three differences from the `gh issue` forms. REST `/issues` **returns pull requests as well as issues**, so filter `select(.pull_request == null)`. The REST `assignee` parameter takes a login, the literal `none`, or `*` for any assignee; there is no `@me`. And **adding a label is its own `POST .../labels` endpoint** — a `PATCH` carrying `labels[]` replaces the whole set and silently drops the assurance label, which is an incomplete filing you inflicted on yourself.
 
-**Projects v2 has no REST API at all** — no `repos/{owner}/{repo}/projectsV2`, nothing under the repo scope, by design; the board is GraphQL-only. So on a GraphQL-refused host every `gh project` call fails (often as the unhelpful `unknown owner type`, which is a 403 underneath), and with it **Status, Priority, and therefore `create`'s mandatory placement**. That is not a step to skip quietly: the issue exists and the board does not know about it, which is precisely the item-add-no-status trap arriving by another route. **Report the filing incomplete** — the identifier, the URL, the board operations you ran, and what each returned — and stop. Never report a ticket as placed, queued, or prioritised on the strength of the issue having been created, and never report the board closed on the strength of expecting it to be.
+**Projects v2 has no REST API at all** — no `repos/{owner}/{repo}/projectsV2`, nothing under the repo scope, by design; the board is GraphQL-only. So on a GraphQL-refused host every `gh project` call fails (often as the unhelpful `unknown owner type`, which is a 403 underneath), and with it **Status, Priority, and therefore `create`'s mandatory placement**. That is not a step to skip quietly: the issue exists and the board does not know about it, which is precisely the item-add-no-status trap arriving by another route. **The filing is incomplete, and its placement is handed off** under *`create` hands its placement off* below. Never report a ticket as placed, queued, or prioritised on the strength of the issue having been created, and never report the board closed on the strength of expecting it to be.
 
-#### `create` stops there; `transition` does not
-
-The rule above is `create`'s. A **`transition`** on the same host takes the
-opposite disposition, and the asymmetry is the point rather than an
-inconsistency.
+#### `create` hands its placement off
 
 An unplaced filing is **invisible**: no Todo-scoped queue read will ever return
-it, so a run that continued past one would leave a ticket nobody can find. A
-transition moves an issue that is **already on the board and already reachable
-by REST**, so what goes stale is the board's currency, not the ticket's
-existence. Stopping there would also refuse every run on such a host — `/build`
-transitions twice (In Progress, In Review) and `/promote` once (Done), so
-"report incomplete and stop" applied to transitions is a refusal to work at all.
+it, so the run's report is the one place anybody learns it needs placing.
+A run that stopped at the first refusal would leave the rest of its filings
+undone, and one that went on quietly would leave tickets nobody can find. The
+hand-off does neither: it finishes the issue half of every filing and gives the
+board half to a session that can write it.
+
+So where a board write **you ran** came back an error, step 2's `item-add` or
+step 3's `item-edit`:
+
+1. **Finish the filing's issue half** through the REST rows above: the label,
+   the parent link, and its dependencies, each read back.
+2. **Continue the run**, filing the rest of the set. Each later filing attempts
+   its own board write, and one whose write lands is placed and never joins
+   the hand-off.
+3. **End the run's report with one hand-off list** of every filing this run
+   could not place: its number, its URL, the Status it owes (the Todo or
+   Backlog option step 3 was to set), and the Priority it owes where one was
+   due. The list is the operator's whole remaining task: for each entry, the
+   board steps its filing could not finish, run from a session that can reach
+   GraphQL. Quote each distinct error a refused write returned once, and name
+   which entries it covers.
+
+Never report a handed-off ticket as placed, queued or prioritised. It stays an
+incomplete filing until a session places it.
+
+#### `transition` comments instead
+
+A **`transition`** on the same host takes a different disposition, because it
+moves an issue that is **already on the board and already reachable by REST**:
+what goes stale is the board's currency, not the ticket's existence. Stopping
+there would refuse every run on such a host — `/build` transitions twice
+(In Progress, In Review) and `/promote` once (Done), so "report incomplete and
+stop" applied to transitions is a refusal to work at all.
 
 So where the `item-edit` **you ran** came back an error — never where you expect one
 to:
@@ -180,7 +203,7 @@ gh project item-list <number> --owner <owner> --format json --limit <n>
 
 **Where `gh project item-list` runs,** compare the Status it reports for this item against that option. Agreement confirms the write landed; a mismatch is unresolved rather than a diagnosis, because this is the field recorded unreliable under `transition` below. Either way, report the ticket as placed only once the two agree.
 
-**Where the step-3 write you ran came back an error, say which case you are in** — the licence is that call's own failure, not a belief about the host (*What is reachable when GraphQL is refused* above). Projects v2 then offers no REST read to substitute, so step 4 cannot confirm placement at all. The filing is incomplete under the rule stated in that section: report the identifier, the URL, and the board operation that failed, quoting what it returned, and stop. The issue existing and its label reading back is evidence about the issue, never about the board.
+**Where the step-3 write you ran came back an error, say which case you are in** — the licence is that call's own failure, not a belief about the host (*What is reachable when GraphQL is refused* above). Projects v2 then offers no REST read to substitute, so step 4 cannot confirm placement at all. The filing is incomplete, and its placement goes on the run's hand-off list (*`create` hands its placement off* above). The issue existing and its label reading back is evidence about the issue, never about the board.
 
 **Quote titles; pass bodies as `--body-file`.** Issue text is frequently lifted from a report, a review finding, or a design section, and may carry backticks, `$(…)`, or newlines. A heredoc of tracker-derived text interpolated into a shell command is a command-injection boundary — the same rule as never using `shell=True` with untrusted input.
 
@@ -215,7 +238,7 @@ gh project item-list <number> --owner <owner> --format json --limit <n>
 
 Run `item-edit` before concluding anything about whether it can run. Where **that
 call, this run, returned an error**, record the transition as a comment and continue,
-quoting what it returned, per [`create` stops there; `transition` does not](#create-stops-there-transition-does-not)
+quoting what it returned, per [`transition` comments instead](#transition-comments-instead)
 above. A transition recorded as prose over a write nobody attempted is the
 board-invisible ticket that rule exists to keep visible.
 
