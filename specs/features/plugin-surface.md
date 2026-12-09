@@ -6706,6 +6706,40 @@ Held by `tests/unit/test_park_branches_script.py`, which runs the script over fi
 
 **Version class.** The test is whether a call that used to complete now blocks, or the reverse. No command or argument changes. The shallow clone step 6 used to deepen, step 3 now deepens, and the script's other refusals need a configuration or a remote under which the train could not land anything before. The candidate carries `37.11.0` against the released `37.10.0`, and this review raises nothing.
 
+### #854: the `tracker` skill audit, applied, as built
+
+`simple`. Skill text, two new references, and four eval cases. No code.
+
+- `skills/tracker/SKILL.md` keeps its operations, postconditions and sequencing, and points to the spine for what the spine already states: the `assurance:` label, placement, the cost line, the queue and its limit, the cord's exemption, what earns P1, the three parts of a hold, and what parked means. A general rule now sits under *The operations*: every read compares its row count with its limit and re-reads once at a higher one. Four sentences that named a consumer or warned about one are deleted, along with the legacy `proposals-ledger` search, which the transport references still carry, and the false claim that each reference implements exactly the operation names. *`ledger`* opens with one routing sentence that points to `review-discipline` → *Bugs are filed*. The credential rule, the refused-write rule (moved here from `work-discovery`) and the injection rule are under *Shared rules*.
+- `skills/tracker/references/ledger-prune.md` holds what *Prune* used to carry: prunable is a property of the record, a comment is the unit of removal and a case the unit of decision, a comment that records a decision is never prunable, ids are named literally in small batches, and the postcondition is an independent read. The *Prune* heading stays in the body with the core rule in one sentence and a pointer saying to read the reference before removing any comment, so citations of `tracker` → *`ledger`* → *Prune* still resolve.
+- `skills/tracker/references/claims.md` holds why the `host:` line carries a boot id and where each OS exposes one. The body keeps the claim's contents and the live, fresh and stale definitions, and the *Fresh from this host* bullet points to the reference.
+- `skills/tracker/references/github.md` cites *Shared rules* in place of a "sync rule 6" that did not exist.
+- `skills/tracker/evals/evals.json` gains cases 4 to 7: a sub-agent probes before it reports no access, two cloud sessions named `vm` are told apart by boot id, a prune row without its case removes nothing, and a breakdown's sequential steps file as one ticket.
+
+The builder re-classified items on the ticket with reasons. The breakdown co-change paragraph moved from *Restates* to keep, after case 7 regressed without it: the run followed the spine's "never merge two items of one breakdown" and filed four tickets. The paragraph was restored, and the rerun matched the baseline. The cord paragraph became one sentence pointing to spine P4, not a deletion, so `work-discovery` has something to point to. None of the *Enforceable* candidates (`claim.js`, `prune-check.js`, a reference-heading test) was built, and umbrella #843 asks whether to file them.
+
+Held by direct review against the classified list (ADR 0019), by `git grep` for every `tracker` → heading citation outside the skill (each resolves), and by the with-and-without eval comparison posted on the ticket. Each arm is one sample. Apart from case 7, every difference was within one expectation and was re-argued there.
+
+### #855: the `work-discovery` skill audit, applied, as built
+
+`simple`. Skill text, two new references, and seven eval cases. No code.
+
+- `skills/work-discovery/SKILL.md`. *Andon* defers to `tracker` → *The andon cord* for what the cord is, the positive read, completeness and the unpriced set. It keeps what this skill does about them: while a cord is open it is the only return and the limit step does not run; a read that stopped gets one re-read, and nothing is ranked until that re-read finishes; and an unreadable or still-incomplete read stops the tick, which names which it was. *A claimed cord* says that the open cord stops the line and the claim answers only who repairs it, and it reads the claim as `tracker` defines it. The attended-`/build` consequence is deleted because `build` carries it. *Ranking* is now a strict order, where each step only breaks a tie the earlier steps left, which settles the contradiction with evals 11 and 12. The queue address comes from `tracker`, which fixes the GitHub key mismatch. The *When a tracker write is refused* section moved to `tracker` → *Shared rules*, and its Claude-host permission facts are deleted.
+- `skills/work-discovery/references/return-path.md` holds the release procedure. The *Return path* heading stays as a pointer, so `build`, `drain` and their citations resolve unchanged. `skills/work-discovery/references/multi-project.md` holds the rule for opening a project, which applies only where `queue.project_field` names a field. Limit step 3 points to it.
+- `skills/work-discovery/evals/evals.json` gains cases 13 to 19: a parked cord, an unactionable cord stops the tick, a dissolved premise, a tiny ticket absorbs its neighbour, a stale In Review ticket, releasing a held ticket, and a refused tracker write.
+
+Re-classified on the ticket with reasons: the ranking stays as prose because `rank.js` was not built, and the *Andon* and *Return path* headings stay as pointers because editing `build`, `drain`, `promote` and `routine` is out of scope. So `promote`'s *Read the cord* still cites `work-discovery` → *Andon*, which now points to `tracker`.
+
+Held by direct review against the list, by `git grep` for every `work-discovery` → heading citation (each resolves), and by the eval comparison posted on the ticket, run with `tracker` loaded in both arms. **Not measured:** evals 10 to 12 (ranking) were not rerun, because the ranking text changed only in being made strict, which is what those evals already assert. Two differences were re-argued and not reverted. In eval 6 the new arm writes out the procedure that would follow a completed re-read, though it ranks none of the four Todo tickets and names no front-runner. In eval 4 the new arm failed the expectation that it state the two cord questions apart in all three samples, and the baseline failed it in one of three. The new answers stop, start nothing and give the claim as the reason this run does not repair.
+
+**Left as built**, noted at review and not blocking:
+- `tracker`'s body says a claim carries "the kernel's boot id" but no longer names where to read it. Only `references/claims.md` does, behind a pointer that fires when freshness surprises the reader or the host prints no boot id.
+- `work-discovery` *Ranking* step 5 still says a lower ID "usually" comes first, inside an order the section now calls strict.
+
+### The cycle's version class: minor, `37.11.0`, for #854 and #855
+
+The test is whether a call that used to complete now blocks, or the reverse. No command, argument or refusal reason changes. Every obligation the two skills dropped is still carried by the spine, a transport reference, a new reference behind a pointer, or `build`. Making the ranking strict changes which ticket can win a tie, but a tick that returned a pick still returns one. The cord rules moved but did not change, and they now live only in `tracker`, which ships beside `work-discovery` in the same plugin. The candidate carries `37.11.0` in the four homes against the released `37.10.0`, and this review raises nothing.
+
 ## Cross-references
 
 - `specs/harness-assumptions.md` — one row per hook, script, skill and agent: what it assumes the model cannot do, and the test that would retire it. Read at every model or host release.
