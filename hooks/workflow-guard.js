@@ -52,14 +52,14 @@ function recentlyWarned() {
 }
 function markWarned() { try { fs.writeFileSync(DEBOUNCE, String(Date.now())); } catch { /* best-effort: advisory debounce marker, ignore write failures */ } }
 /**
- * Ask git about ``dir``, never about this process's working directory (#710).
+ * Ask git about ``dir``, never about this process's working directory.
  *
  * The hook runs where the session stands, and the session usually stands in the
  * main checkout while every edit lands in a task worktree beside it. A probe
- * without a directory therefore answered for the wrong checkout in both
- * directions: an isolated edit drew "you are on 'main'", and an edit to the
- * shared checkout from inside a worktree drew nothing. Taking the directory as a
- * parameter is what makes a later caller inherit the fix rather than repeat it.
+ * without a directory answers for the wrong checkout in both directions: an
+ * isolated edit draws "you are on 'main'", and an edit to the shared checkout
+ * from inside a worktree draws nothing. Taking the directory as a parameter is
+ * what makes every caller ask about the checkout it edits.
  * `test-lock-guard.js` resolves the same way, from the edited file.
  */
 function git(dir, args) {
@@ -83,7 +83,7 @@ function existingAncestor(dir) {
 /** Why editing source under ``dir`` is off-pipeline, or null when it is not.
  *
  * A directory in no repository is null: the guard's subject is repository
- * source, and before #710 that case was silent from any task worktree. */
+ * source. */
 function offPipeline(dir) {
   if (git(dir, ["rev-parse", "--is-inside-work-tree"]) !== "true") return null;
   const branch = git(dir, ["rev-parse", "--abbrev-ref", "HEAD"]);
@@ -141,15 +141,14 @@ function main() {
 }
 
 /**
- * Deliver the advisory, or the host's own empty answer (#688).
+ * Deliver the advisory, or the host's own empty answer.
  *
  * The warning goes inside `hookSpecificOutput` for **both** hosts. That is the
- * only position Claude Code honours on a `PreToolUse` hook, and it is what
+ * only position Claude Code honours on a `PreToolUse` hook, and it is where
  * `test-lock-guard.js` — the one hook in this bundle measured to reach a live
- * session — already writes its refusal into. This emitter used to reserve the
- * nested shape for Codex and hand Claude Code a top-level `additionalContext`,
- * which the host computes a warning into and then discards; all three advisories
- * were therefore dead on Claude Code from the day they shipped.
+ * session — writes its refusal. A top-level `additionalContext` is one Claude
+ * Code computes a warning into and then discards, so an advisory written there
+ * is dead on that host.
  *
  * Only the empty case is per host, and it has to be: Codex's native contract is
  * an empty stdout, while Claude Code wants a pass-through object rather than
@@ -171,7 +170,7 @@ function done(additionalContext, codex) {
 }
 
 /**
- * Fail open, loudly. See the identical helper in every other hook (#303): the
+ * Fail open, loudly. See the identical helper in every other hook: the
  * approving payload still goes out, but stderr says this hook did not run, so a
  * disarmed hook is distinguishable from a clean pass-through. Built from hook-owned
  * constants and `err.message` only — never the payload, which is untrusted text.

@@ -19,7 +19,7 @@ const PATTERNS = [
 /**
  * Fail open, loudly. The approving payload still goes out — a hook that blocks on its
  * own bug wedges the session — but say on stderr that this hook did NOT run, so a
- * disarmed hook is distinguishable from a clean pass-through (#303; #302 hid here).
+ * disarmed hook is distinguishable from a clean pass-through.
  *
  * Built from hook-owned constants and `err.message` only. It never echoes the payload:
  * that is attacker-influenced text, and this scanner repeating the injection it failed
@@ -28,7 +28,7 @@ const PATTERNS = [
  *
  * Inlined rather than shared: a `require` of a sibling module would sit outside
  * `readStdin`'s try, turning this hook's ESM failure from "approve silently" into
- * "crash before writing stdout" — the contract change #303 forbids.
+ * "crash before writing stdout", breaking the fail-open contract every hook keeps.
  */
 function failOpen(reason, err) {
   const cause = err && err.message ? String(err.message) : String(err || "no detail");
@@ -72,15 +72,14 @@ function main() {
 }
 
 /**
- * Deliver the advisory, or the host's own empty answer (#688).
+ * Deliver the advisory, or the host's own empty answer.
  *
  * The warning goes inside `hookSpecificOutput` for **both** hosts. That is the
- * only position Claude Code honours on a `PreToolUse` hook, and it is what
+ * only position Claude Code honours on a `PreToolUse` hook, and it is where
  * `test-lock-guard.js` — the one hook in this bundle measured to reach a live
- * session — already writes its refusal into. This emitter used to reserve the
- * nested shape for Codex and hand Claude Code a top-level `additionalContext`,
- * which the host computes a warning into and then discards; all three advisories
- * were therefore dead on Claude Code from the day they shipped.
+ * session — writes its refusal. A top-level `additionalContext` is one Claude
+ * Code computes a warning into and then discards, so an advisory written there
+ * is dead on that host.
  *
  * Only the empty case is per host, and it has to be: Codex's native contract is
  * an empty stdout, while Claude Code wants a pass-through object rather than
@@ -101,7 +100,7 @@ function done(additionalContext, codex) {
   process.stdout.write(JSON.stringify({ continue: true }));
 }
 
-// Every hook wraps main() the same way (#303 AC-5): an exception raised after the
+// Every hook wraps main() the same way: an exception raised after the
 // stdin read falls open with a notice rather than crashing this one hook alone.
 //
 // Deliberately *not* guarded by `require.main === module`, and this hook exports
@@ -109,8 +108,8 @@ function done(additionalContext, codex) {
 // suites. Both `require` and `module` are undefined when a consuming repo's
 // `package.json` declares `"type": "module"` and `hooks/package.json` is missing,
 // so either one at top level would turn this hook's ESM behaviour from "fall open
-// loudly" into an uncaught crash — which is #302, the defect this scanner's whole
-// diagnostic story is about (`test_hooks_module_type`). Every `require` here sits
+// loudly" into an uncaught crash — a disarmed hook with no diagnostic at all
+// (`test_hooks_module_type`). Every `require` here sits
 // inside a function for that reason. `test_prompt_guard_hook` therefore derives
 // its corpus by reading PATTERNS out of this file rather than importing it.
 try { main(); } catch (err) {

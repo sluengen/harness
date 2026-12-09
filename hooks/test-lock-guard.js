@@ -4,19 +4,18 @@
  *
  * Holds spine law 7 — *do not edit a test while implementing against it; the
  * fix lane may add one, never change one* — for the window a build declares by
- * writing `tests_locked: true` into `.harness/run.json`. Law 7 shipped at #537
- * as a sentence; instruction alone is measured not to hold it (over 79% of
- * observed agent cheating is editing the test directly), so P1's lowest-rung
- * rule buys a refusal here (D3).
+ * writing `tests_locked: true` into `.harness/run.json`. Instruction alone is
+ * measured not to hold law 7 (over 79% of observed agent cheating is editing the
+ * test directly), so P1's lowest-rung rule buys a refusal here.
  *
  * **Scope, stated rather than implied.** This matcher sees `Write`, `Edit` and
  * `apply_patch`. A test rewritten through `Bash` — `sed -i`, a heredoc, `git
  * checkout -- tests/` — is not seen, and extending to `Bash` would mean parsing
- * arbitrary shell, which the deleted `git-push-guard.js` measured at 971 lines
- * that still refused on ambiguity. The hook raises the cost of the cheapest and
- * most common cheat; what stands behind it is the reviewer's explicit item per
- * test-file diff and the declared gate. Whatever a repository runs server-side
- * is its own and is not claimed here (ADR 0022 point 2).
+ * arbitrary shell, which takes a full shell lexer and still refuses on
+ * ambiguity. The hook raises the cost of the cheapest and most common cheat;
+ * what stands behind it is the reviewer's explicit item per test-file diff and
+ * the declared gate. Whatever a repository runs server-side is its own and is
+ * not claimed here.
  *
  * **A move or a rename is an edit**, and it reaches here as whatever path the
  * tool names: `Write` names the destination, and an `apply_patch` header naming
@@ -25,10 +24,10 @@
  * `specs/harness-assumptions.md` records that gap with the test that would
  * retire it.
  *
- * **Past `engineering`'s 300-line soft limit, deliberately.** #659 replaced one
- * prefix test with a declared-roots-times-declared-globs predicate; the added
- * length is that predicate and the reasons each half of it refuses what it
- * refuses, which is the part a reader needs most in a file that blocks work.
+ * **Past `engineering`'s 300-line soft limit, deliberately.** The length is the
+ * declared-roots-times-declared-globs predicate and the reasons each half of it
+ * refuses what it refuses, which is the part a reader needs most in a file that
+ * blocks work.
  *
  * **The refusal is a speed bump with a recorded escape, by design.** Releasing
  * the lock is one edit to a gitignored file — and that edit is exactly what
@@ -71,7 +70,7 @@ function readStdin() {
 /** The shared configuration reader, or null when it cannot be loaded.
  *
  * A load failure is not a decision input — in a correctly installed plugin it
- * cannot happen and there is no answer to act on — so it reports (#302). The
+ * cannot happen and there is no answer to act on — so it reports. The
  * degradation is an inactive lock, which is the state of every repo that has
  * not adopted the run file, never a wider refusal.
  */
@@ -153,12 +152,11 @@ function runState(top) {
   }
 }
 
-//: The governed set is **declared roots times declared basename globs** (#659).
+//: The governed set is **declared roots times declared basename globs**.
 //: `paths.tests` carries the roots, comma-separated; the optional
 //: `paths.test_files` carries basename globs that narrow which files under them
-//: are governed. Absent globs govern everything under a root, which is the rule
-//: this hook shipped with and is what keeps an existing consumer's refusals
-//: exactly where they were.
+//: are governed. Absent globs govern everything under a root, so a consumer that
+//: declares only roots keeps its refusals exactly where they are.
 
 /** The roots ``paths.tests`` declares, each a posix prefix ending in one slash.
  *
@@ -228,13 +226,13 @@ function governs(rel, roots, globs) {
 
 /** ``{roots, globs}`` for the repo at ``top``, or null to leave the lock inactive.
  *
- * **The reader was already loud and this hook was deaf.** ``declaredPaths``
- * reports every source it cannot parse, and the call here used to pass no
- * reporter, so a declaration the reader refused — a yaml sequence under
- * ``tests:``, an unhydrated ``{tests/}`` placeholder — was indistinguishable
- * from a repo that declares nothing (#659, #302).
+ * **The reader is loud, so this hook listens.** ``declaredPaths`` reports every
+ * source it cannot parse, and the call here passes a reporter: without one, a
+ * declaration the reader refused — a yaml sequence under ``tests:``, an
+ * unhydrated ``{tests/}`` placeholder — would be indistinguishable from a repo
+ * that declares nothing.
  *
- * The disabling is what stops being silent. No part of the lock survives an
+ * The disabling is what is not silent. No part of the lock survives an
  * unreadable declaration: the reader refuses that map whole, and a guessed test
  * root is the false-deny factory ``declaredPaths``' own docstring refuses.
  * Failing **closed** is not available to a ``PreToolUse`` deny — it would refuse
@@ -265,7 +263,7 @@ function governedSet(config, top) {
   return { roots, globs };
 }
 
-/** ``p`` with every symlink in its existing part resolved (#825).
+/** ``p`` with every symlink in its existing part resolved.
  *
  * `git rev-parse --show-toplevel` prints a resolved path, and the edited path
  * arrives as the host spelled it — on macOS `/tmp` and `/var` are links into
@@ -400,7 +398,7 @@ function done(rel) {
 }
 
 /**
- * Fail open, loudly. See the identical helper in every other hook (#303): the
+ * Fail open, loudly. See the identical helper in every other hook: the
  * approving payload still goes out, but stderr says this hook did not run, so a
  * disarmed hook is distinguishable from a clean pass-through. Built from hook-owned
  * constants and `err.message` only — never the payload, which is untrusted text.

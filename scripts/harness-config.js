@@ -1,41 +1,31 @@
 "use strict";
 //
-// The one reader of a repo's Harness configuration (#537 AC-2).
+// The one reader of a repo's Harness configuration.
 //
-// Until this module the repo carried three hand-rolled readers of the same
-// subject: ``declaredBranches`` in ``hooks/push-target-guard.js`` and again in
-// the Stop hook, and a ``commands.verify`` reader in the gate marker helper.
-// Every parser bug the tree has recorded lived in one of the three — a flow
-// mapping read as nothing (#487), a comma inside a quoted value cutting the
-// value in half and a comment after a key skipping the block beneath it (#488),
-// a quote-tracking stripper turning an unpaired quote into an executable
-// fragment (#510). #457 held the two hook copies *equivalent* to each other,
-// which is why #488 was invisible: both were wrong identically. One reader is
-// what removes the class; equivalence cannot.
+// Every hook and script that reads the configuration reads it here, because
+// each copy of a parser is a place for a bug only that copy has, and copies held
+// *equivalent* to each other can be wrong identically, which no comparison
+// between them sees. One reader is what removes the class; equivalence cannot.
+// The class is specific: a flow mapping read as nothing, a comma inside a quoted
+// value cutting the value in half, a comment after a key skipping the block
+// beneath it, and a quote-tracking stripper turning an unpaired quote into an
+// executable fragment. Each is handled below where it would arise.
 //
-// **Why it lives in ``scripts/`` and not ``hooks/lib/``.** The reason this
-// comment gave until #621 was that the marker helper beside it was materialized
-// *into a consumer repo* while the hooks ran from the plugin root, making
-// ``scripts/`` the one directory both could reach. ADR 0022 point 1 abolishes
-// that: the plugin no longer writes any executable it owns into a consumer, and
-// that helper is deleted. The placement survives on a different reason.
+// **Why it lives in ``scripts/`` and not ``hooks/lib/``.** The reason is
+// ``hooks/``: ``test_hooks_fail_open_is_loud`` and ``test_hooks_module_type``
+// scan ``hooks/*.js`` non-recursively **as hooks**, so a library sitting there
+// is either read as a hook and fails those guards, or forces an exemption into
+// both. This module is not in that directory, so their meaning is unchanged. Its
+// consumers span two directories either way — ``scripts/`` siblings require it
+// as ``./harness-config.js`` and the hooks as ``../scripts/harness-config.js`` —
+// so wherever it sits one side reaches across. ``scripts/`` is where that costs
+// nothing.
 //
-// That reason is ``hooks/``. #436 declined a shared hooks library because
-// ``test_hooks_fail_open_is_loud`` and ``test_hooks_module_type`` scan
-// ``hooks/*.js`` non-recursively **as hooks** — a library sitting there is
-// either read as a hook and fails those guards, or forces an exemption into
-// both. This module is not in that directory, so their meaning is unchanged and
-// #436's decision stands. Its consumers now span two directories either way —
-// ``scripts/`` siblings require it as ``./harness-config.js`` and the hooks as
-// ``../scripts/harness-config.js`` — so wherever it sits one side reaches
-// across. ``scripts/`` is where that costs nothing.
-//
-// #436's second reason — "a shared module's own load failure would disarm both
-// enforcement hooks together" — is narrower since #621, because only one
-// enforcement hook is left. ``test-lock-guard.js`` requires this module inside a
+// A shared module's own load failure would disarm every hook that requires it
+// at once, and no hook may degrade to silence pretending to be a pass. So
+// ``test-lock-guard.js``, the one refusing hook, requires this module inside a
 // ``try`` and a load failure degrades it to an inactive lock; the push guard is
-// advisory now and degrades to its conservative fallback set, which over-warns.
-// Neither degrades to silence pretending to be a pass.
+// advisory and degrades to its conservative fallback set, which over-warns.
 //
 // No dependencies, by constraint: hooks run from a plugin cache with no install
 // step. This is a small reader of a small, declared configuration map, not a
@@ -46,18 +36,15 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-//: The configuration sources, in precedence order. ``harness.yaml`` is where
-//: #537 moves the block to; the three markdown spines are read behind it because
-//: consuming repos have not migrated and their hooks must keep working on the
-//: day this lands.
+//: The configuration sources, in precedence order. ``harness.yaml`` is where a
+//: repo declares its configuration; the three markdown spines are read behind
+//: it because a consuming repo that has not migrated still declares it there,
+//: and its hooks must keep working.
 //:
-//: **One reader walks this list, and its rule is its own.** :func:`readMap`
-//: searches on until a source *declares* the key, because a missing ``branches:``
-//: block falls back to a conservative set and a repo mid-migration has its
-//: declaration in a later file. Until #621 a second reader took the first source
-//: that merely *existed* and refused there — that was ``gateCommand``, whose
-//: value decided what could mint evidence, and it left with the marker. Nothing
-//: here fails closed on the first source any more.
+//: **One rule walks this list.** :func:`readMap` searches on until a source
+//: *declares* the key, because a missing ``branches:`` block falls back to a
+//: conservative set and a repo mid-migration has its declaration in a later
+//: file. Nothing here stops at the first source that merely exists.
 const SOURCES = ["harness.yaml", "AGENTS.md", "CLAUDE.md", "CONTEXT.md"];
 
 //: The two quote characters, written as escapes rather than as themselves. The
@@ -68,12 +55,11 @@ const SINGLE = "\x27";
 
 //: One ``key: value`` pair. Matched against the ``\r``-stripped raw line: a
 //: trailing ``(.*)$`` cannot cross a ``\r``, because JavaScript counts it as a
-//: line terminator, so a CRLF spine lost its whole block until #488.
-//: A key may carry dots (#588). ``queue.projects.<name>.wip_limit`` is the path
-//: the spine names for a per-project override, and this reader is flat by
-//: design — a genuinely nested block is refused whole rather than half-read —
-//: so the path is spelled as one key. Widening only ever makes a previously
-//: unreadable line readable; nothing that parsed before parses differently.
+//: line terminator, so a CRLF spine would lose its whole block.
+//: A key may carry dots. ``queue.projects.<name>.wip_limit`` is the path the
+//: spine names for a per-project override, and this reader is flat by design —
+//: a genuinely nested block is refused whole rather than half-read — so the path
+//: is spelled as one key. A dot changes how no dotless line parses.
 const PAIR = /^\s*([A-Za-z_][A-Za-z0-9_.-]*)\s*:\s*(.*)$/;
 
 //: A key opening a block at the top level of the configuration map. Anchored at
@@ -91,10 +77,10 @@ function flowMapping(name) {
   return new RegExp(`^${name}\\s*:\\s*\\{([^{}]*)\\}\\s*(?:#.*)?$`);
 }
 
-//: One pair inside a flow-mapping body, scanned rather than split. The body used
-//: to be cut on every comma, which is wrong for a comma inside a quoted value:
-//: ``{release: "has,comma"}`` yielded the fragment ``"has`` — a name no branch
-//: can have — and dropped the name actually declared (#488). The value
+//: One pair inside a flow-mapping body, scanned rather than split. Cutting the
+//: body on every comma is wrong for a comma inside a quoted value:
+//: ``{release: "has,comma"}`` would yield the fragment ``"has`` — a name no
+//: branch can have — and drop the name actually declared. The value
 //: alternation tries both quoted forms before the bare one, so a quoted value is
 //: taken whole and only an unquoted value stops at a comma.
 const FLOW_PAIR = /\s*([A-Za-z_][A-Za-z0-9_.-]*)\s*:\s*(\x22[^\x22]*\x22|\x27[^\x27]*\x27|[^,]*)\s*/y;
@@ -103,7 +89,7 @@ const FLOW_PAIR = /\s*([A-Za-z_][A-Za-z0-9_.-]*)\s*:\s*(\x22[^\x22]*\x22|\x27[^\
 //: quoted scalar this reader understands: block and folded scalars, an anchor,
 //: an alias, a flow mapping, a flow sequence. Refused rather than returned — a
 //: line reader hands back the indicator itself, and a silent mis-derivation is
-//: worse than a loud refusal (#510).
+//: worse than a loud refusal.
 const INDICATOR = /^[|>&*{[]/;
 
 /** Classify ``raw`` as a yaml scalar: ``{value, quoted, malformed}``.
@@ -112,11 +98,11 @@ const INDICATOR = /^[|>&*{[]/;
  * characters yaml would.
  *
  * **Quoting is recognised only where yaml recognises it — at the first character
- * of the value** (#510). A reader that tracked quote state anywhere had two
- * failures at once: ``verify: echo it's fine # x`` is a legal plain scalar whose
- * apostrophe is ordinary text, and that reader never cut the comment; and
+ * of the value**. A reader that tracks quote state anywhere fails twice at
+ * once: ``verify: echo it's fine # x`` is a legal plain scalar whose apostrophe
+ * is ordinary text, and such a reader never cuts the comment; and
  * ``verify: "a" && "b"`` has even parity, so stripping "one surrounding pair"
- * deleted two quotes that never delimited the whole value, leaving a fragment
+ * deletes two quotes that never delimited the whole value, leaving a fragment
  * ``sh`` re-tokenises into a different command.
  *
  * **In a plain scalar a ``#`` opens a comment only when whitespace precedes it**,
@@ -182,7 +168,8 @@ function plainScalar(raw) {
  *
  * A spine that declares a key **outside** any fence is the case that would go
  * silent: the extraction is empty, so the caller falls back with nothing on
- * stderr — the exact #487 harm the unreadable notice exists to prevent.
+ * stderr — a silent miss, the exact harm the unreadable notice exists to
+ * prevent.
  * :func:`unfencedDeclaration` is what stops that, and :func:`readMap` reports
  * through it. The narrowing is still right; it just has to be audible.
  */
@@ -222,7 +209,7 @@ function unfencedDeclaration(text, name) {
 /** Every top-level mapping declared under ``name``, as ``{key: value}``.
  *
  * Both legal spellings are read — the indented block and the one-line flow
- * mapping (#487) — and a quoted value in either is taken whole (#488). Any
+ * mapping — and a quoted value in either is taken whole. Any
  * spelling this reader cannot read yields ``null``, never a partial map: a
  * half-read ``branches:`` block is a branch the push guard silently stops
  * protecting.
@@ -241,9 +228,9 @@ function blockMap(text, name) {
   for (const raw of text.split("\n")) {
     const line = raw.replace(/\r$/, "");
     // Tabs are expanded for the indentation measurement **only**. Expanding
-    // across the whole line rewrote a tab inside a declared value into two
-    // spaces before the value was read, so the runner launched a command the
-    // spine does not declare (#510).
+    // across the whole line would rewrite a tab inside a declared value into two
+    // spaces before the value is read, so a command the spine does not declare
+    // would run.
     const tabsExpanded = line.replace(/\t/g, "  ");
     const lead = tabsExpanded.length - tabsExpanded.trimStart().length;
     const trimmed = line.trim();
@@ -258,8 +245,8 @@ function blockMap(text, name) {
       declares = true;
       // A block opens when the key carries no value — asked through
       // :func:`withoutComment`, so the helper that decides comments on values
-      // decides them in this position too. Requiring a literally empty key made
-      // ``branches:   # a comment`` skip the mapping beneath it (#488).
+      // decides them in this position too. Requiring a literally empty key would
+      // make ``branches:   # a comment`` skip the mapping beneath it.
       if (withoutComment(key[1]).value !== "") return null;
       inBlock = true;
       continue;
@@ -335,9 +322,7 @@ function configSources(top, names = SOURCES) {
  * "nothing" — a repo mid-migration has its spine and its ``CONTEXT.md`` side by
  * side, and the block is in one of them. The rule is the failure economics, not
  * an oversight: a missing ``branches:`` block falls back to a conservative set
- * that over-protects, which is cheap. The retired ``gateCommand`` stopped at the
- * first source that existed for the opposite reason — its value decided what
- * could mint evidence — and that reason left with it at #621.
+ * that over-protects, which is cheap.
  *
  * A source that exists but cannot be read, or that declares ``name`` in a
  * spelling this reader cannot parse, is **reported and stepped over** — the
@@ -349,7 +334,7 @@ function configSources(top, names = SOURCES) {
  *
  * ``onUnreadable`` is called once with that source's path. Reporting is the
  * point of having it: without the notice, a declaration the parser could not
- * read is indistinguishable from one that agrees with the fallback (#487). Each
+ * read is indistinguishable from one that agrees with the fallback. Each
  * caller passes its own reporter so it keeps its own stderr tag.
  *
  * ``names`` is :func:`configSources`'s narrowing, passed through.
@@ -398,8 +383,8 @@ function declaredPaths(top, onUnreadable) {
 
 /** The ``cadence:`` map the repo at ``top`` declares, every key raw.
  *
- * Read by ``scripts/landing-window.js`` as the landing train's timetable
- * (ADR 0024; #756 added it under ADR 0023), which validates ``timezone``,
+ * Read by ``scripts/landing-window.js`` as the landing train's timetable,
+ * which validates ``timezone``,
  * ``anchor`` and ``pitch`` and ignores any other key; this returns strings and
  * judges none of them. **It reads
  * ``harness.yaml`` alone.** The markdown spines are read behind it only for
@@ -412,18 +397,14 @@ function declaredCadence(top, onUnreadable) {
   return readMap(top, "cadence", onUnreadable, ["harness.yaml"]);
 }
 
-// The public surface, narrowed to two at #621 and widened to three at #756. `declaredBranches` serves the
-// push-target advisory and `plugin-version.js`; `declaredPaths` serves the test
-// lock; `declaredCadence` serves `landing-window.js`. The other nine went with their consumers — the marker helper, the Stop
-// hook and the refusing push guard — and `queueSettings`, `declaredLoop` and
-// `declaredCommands` went because they never had a runtime consumer at all, only
-// tests. An export with neither a caller nor a contract is a maintenance
-// obligation for nobody.
+// The public surface is three readers, each with a runtime caller.
+// `declaredBranches` serves the push-target advisory and `plugin-version.js`;
+// `declaredPaths` serves the test lock; `declaredCadence` serves
+// `landing-window.js`. Nothing else is exported: an export with neither a caller
+// nor a contract is a maintenance obligation for nobody.
 //
-// **Narrower, not looser.** Both survivors are read by a guard deciding
-// something, so the scalar, flow-mapping and `onUnreadable` layers below are
-// untouched: every spelling this reader cannot parse is still reported whole
-// rather than half-read (#487, #488, #510).
+// **Narrow, not loose.** Each is read by a guard deciding something, so every
+// spelling this reader cannot parse is reported whole rather than half-read.
 module.exports = {
   declaredBranches,
   declaredPaths,
