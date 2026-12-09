@@ -406,11 +406,39 @@ function declaredLoop(top, onUnreadable) {
   return readMap(top, "loop", onUnreadable);
 }
 
+/** The ``tracker:`` scalar and the ``github:`` map the repo at ``top`` declares.
+ *
+ * Read by ``scripts/queue-read.js``, which reads the queue only from the
+ * backend ``tracker:`` names, at the address ``github:`` gives. **It reads
+ * ``harness.yaml`` alone**, as :func:`declaredCadence` does: a spine's fenced
+ * example would otherwise name the backend of every consumer that declares none.
+ *
+ * Returns ``{tracker, github}``. ``tracker`` is the plain scalar, or ``null``
+ * where none is declared or the spelling cannot be read; the second case calls
+ * ``onUnreadable``, because an unread backend must not look like an undeclared
+ * one. ``github`` is :func:`readMap`'s answer, ``{}`` where nothing is declared.
+ */
+function declaredTracker(top, onUnreadable) {
+  const KEY = topLevelKey("tracker");
+  let tracker = null;
+  for (const selected of configSources(top, ["harness.yaml"])) {
+    if (selected.text === null) {
+      if (onUnreadable) onUnreadable(selected.source);
+      continue;
+    }
+    const line = selected.text.split("\n").map((raw) => raw.replace(/\r$/, "")).find((raw) => KEY.test(raw));
+    if (line === undefined) continue;
+    tracker = plainScalar(KEY.exec(line)[1]);
+    if (tracker === null && onUnreadable) onUnreadable(selected.source);
+  }
+  return { tracker, github: readMap(top, "github", onUnreadable, ["harness.yaml"]) };
+}
+
 /**
- * The public surface is four readers, each with a runtime caller.
+ * The public surface is five readers, each with a runtime caller.
  * `declaredBranches` serves the push-target advisory and `plugin-version.js`;
  * `declaredPaths` serves the test lock; `declaredCadence` serves
- * `landing-window.js`; `declaredLoop` serves `claim.js`. Nothing else is
+ * `landing-window.js`; `declaredLoop` serves `claim.js`; `declaredTracker` serves `queue-read.js`. Nothing else is
  * exported: an export with neither a caller nor a contract is a maintenance
  * obligation for nobody.
  *
@@ -422,6 +450,7 @@ module.exports = {
   declaredPaths,
   declaredCadence,
   declaredLoop,
+  declaredTracker,
 };
 
 /** The role keys a release-hop word may name: the canonical branch roles. */

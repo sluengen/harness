@@ -11,19 +11,21 @@ This skill is the judgment an unattended run uses to choose its next ticket and 
 
 Work off the Build queue at the address `tracker` resolves from `harness.yaml`. Consider only Todo tickets: In Progress and In Review belong to another run unless its claim has aged out (*Stale runs*).
 
+**Read the queue with one command:** `node <plugin-root>/scripts/queue-read.js --repo <checkout>`. It prints the snapshot every step below reads: the open queue with each ticket's state, kind, priority, relations and parent, the cord, the unpriced bugs, the stateless and in-flight tickets with their claims, and every read it could not complete. It retries a read that stopped at its limit once at twice the limit. A tracker it does not read refuses with no snapshot; build the same snapshot from `tracker`'s reads then, with the fields the script's header lists, and rank it the same way. Re-run it after any write this tick makes to the queue.
+
 ## Andon — an open P1 bug stops the line
 
-Run this check **before ranking anything**. Read the cord as `tracker` → *The andon cord* says: what the cord is, the positive read, completeness, and the unpriced set.
+Run this check **before ranking anything**. The snapshot's `cord` is the read `tracker` → *The andon cord* defines: `pulled` lists the open bugs whose priority reads back as P1, and `clear` is the only answer that lets the tick go on.
 
 While a cord is open it is the only ticket this skill may return, and the limit step does not run. The line being stopped is one question; whether this run repairs it is a second, and *A claimed cord* answers it.
 
-A cord read that stopped at its limit gets one re-read at a higher limit, and until that re-read finishes nothing is ranked and no later pick is planned. If the cord read is refused, cannot find the priority field, or is incomplete after the re-read, stop the tick and name which of those it was: ranking cannot see a cord it could not read, so a run that degrades to ranking walks past an open P1 bug and says nothing.
+Where `cord.status` is `unreadable` or `incomplete`, stop the tick and name which it was, from `unreadable` (the read that failed and what it returned) or `reads` (the read that still stood at its limit after the retry): ranking cannot see a cord it could not read, so a run that degrades to ranking walks past an open P1 bug and says nothing.
 
-Name each open bug the cord read left unpriced, once, so the operator can price it; it stops nothing. Under a stopped line, *What a stopped tick outputs* governs instead, and nothing is named.
+Name each open bug in `unpriced`, once, so the operator can price it; it stops nothing. Under a stopped line, *What a stopped tick outputs* governs instead, and nothing is named.
 
 ### A claimed cord is somebody's repair
 
-A cord another run is repairing stops the line for this run too: the open cord settles that. The claim answers only the second question, whether this run repairs it, and a second repair of one defect doubles the build, review and landing. Read the claim as `tracker` → *The andon cord* defines it.
+A cord another run is repairing stops the line for this run too: the open cord settles that. The claim answers only the second question, whether this run repairs it, and a second repair of one defect doubles the build, review and landing. Each cord ticket carries its `claim`, with the status `tracker` → *The andon cord* defines.
 
 - **A live claim.** Report the stopped line and return no pick. This is the one case where the cord is not this run's to start.
 - **A parked cord.** Its fix waits for the landing train: report the stopped line, the park's age and its branch, and return no pick.
@@ -46,7 +48,7 @@ Two consequences, where the rule usually gets dropped:
 Run this after the andon check and before ranking, every tick: nothing else pulls from Backlog.
 
 1. **Count the project's queue** and its free slots (spine *The queue and its limit*).
-2. **Normalise a project over its limit.** Move the lowest-ranked Todo tickets (the ranking below, read bottom-up) to Backlog through `tracker`, and report what moved.
+2. **Normalise a project over its limit.** Move the lowest-ranked Todo tickets (the ranking's `order`, read bottom-up) to Backlog through `tracker`, and report what moved.
 3. **Pull, while a slot is free.** Take the project's highest-ranked **Backlog** ticket whose blockers are all closed and which is itself a buildable unit — ranked by the same steps below — move it to Todo through `tracker`, and repeat until no slot is free or no eligible Backlog ticket remains.
 
    Never pull a container (a ticket with children, per `tracker` → `open`): it has no diff of its own. Pull its first actionable child, judged by *Actionability* below, or skip it and take the next candidate.
@@ -56,9 +58,9 @@ Run this after the andon check and before ranking, every tick: nothing else pull
 
 ## Stale runs — report a ticket in flight whose claim has aged out
 
-Run this beside step 1 of the limit. Name every unheld In Progress or In Review ticket whose claim is stale or absent (`tracker` → *The andon cord*): id, state, claim age, branch. An In Review one is a reviewed branch that only `/promote <ticket>` lands. The report carries this whatever else the tick does; under a stopped line, *What a stopped tick outputs* governs instead.
+Run this beside step 1 of the limit. Name every unheld ticket in `in_flight` whose `claim.status` is `stale` or `none`: id, state, claim age, branch. An In Review one is a reviewed branch that only `/promote <ticket>` lands. The report carries this whatever else the tick does; under a stopped line, *What a stopped tick outputs* governs instead.
 
-**Name, too, each unheld open ticket that has no state on the board**, with its claim and branch where it has them: no state-scoped read will ever find it. The open-queue read the andon check already takes gives the set: that read, less every ticket the state read returned.
+**Name, too, each ticket in `stateless`**, with its claim and branch where it has them: an unheld open ticket with no state on the board, which no state-scoped read will ever find.
 
 Report a `parked` ticket as landable work (its park's age and branch), not as stranded.
 
@@ -66,13 +68,9 @@ Report a `parked` ticket as landable work (its park's age and branch), not as st
 
 ## Ranking — the next most logical ticket
 
-With no P1 bug open, pick the single next most logical Todo ticket. Apply the steps in order: each later step only breaks a tie the earlier ones left, and the first is a filter, not a weighing.
+With no P1 bug open, pick the single next most logical Todo ticket: `node <plugin-root>/scripts/rank.js --snapshot <file>` over the snapshot, `--state Backlog` for the limit step's pull. It drops every ticket with an open blocker, then orders by priority with every unpriced ticket after every priced one, then by the longest `blocking` set, then by the parent with the fewest open children, then by ID, and prints `pick`, the full `order`, and `decided_by`, the key that separated the pick from the runner-up. It refuses to rank a snapshot that is incomplete, names a failed read, or has a cord that is not `clear`, and prints no order then.
 
-1. **Drop every blocked ticket.** One with an open blocked-by is not a lower-ranked candidate; it is not a candidate. Read the relationship through `tracker`, and never from ID order standing in for a dependency.
-2. Prefer the higher priority among what is left. A ticket with no priority that reads back ranks after every priced ticket, whatever the priced one's level, and the tick names every unpriced Todo ticket it does not pick so the operator can price it.
-3. Break a tie by what the pick unblocks: between two unblocked tickets of the same priority, take the one with the longest `blocking` set. Finishing it converts several blocked tickets into candidates, while finishing a leaf converts none (P3).
-4. Break a tie that remains by what the pick finishes: between candidates still level on priority and blocking set, take the one whose parent has the fewest open children left. Read the parent and its children from the tracker's own field through `tracker` → `open`, on tied candidates only, never from a title or a body (law 6). Only an open child counts as left, so a canceled one counts as neither done nor left, and the umbrella's size does not enter it: a parent with one child left beats one with four, and a 1-of-2 parent ties a 9-of-10 one. A ticket with no parent takes no part, and two children of one parent tie here by construction, so in both cases the step is silent and ID order decides. Where this step decides the pick, say so in the report, naming the parent and the count (P3: finish before starting).
-5. Fall back to ID order, the weakest signal: a lower ID usually comes first.
+Report from its answer what the operator acts on: every ticket in `unpriced_passed_over`, so the operator can price it, and, where `decided_by` is `close-out`, the parent and its open-children count from `close_out` (P3: finish before starting).
 
 Take one ticket and test it for actionability before reaching for the next.
 
