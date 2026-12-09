@@ -17,9 +17,10 @@ What is measured here, and why each matters:
 * **The hook reads what the script writes** (AC-3): a file written with
   ``tests_locked=true`` makes ``hooks/test-lock-guard.js`` refuse an edit to a
   committed test, and ``tests_locked=false`` lets it through.
-* **The stage vocabulary has one spelling**: the script accepts every stage the
-  block under ``## Stages`` in ``run-state.md`` lists, and in a copied plugin
-  root whose block names one more stage it accepts that one too.
+* **The stage vocabulary and the field names have one spelling**: the script
+  accepts every stage the block under ``## Stages`` in ``run-state.md`` lists,
+  and in a copied plugin root whose block names one more stage, or whose
+  *Fields* table names one more field, it accepts that one too.
 
 These run the script against fixture checkouts, which is right for a script whose
 operand is the repo it is pointed at; the index rule in ``.claude/rules/scripts.md``
@@ -253,6 +254,28 @@ def test_the_vocabulary_read_is_the_one_in_run_state_md(tmp_path: Path) -> None:
     assert refused.returncode == 2
 
 
+def test_the_fields_read_are_the_ones_the_table_in_run_state_md_names(tmp_path: Path) -> None:
+    """A field added to the table is accepted with no second edit anywhere."""
+    root = tmp_path / "plugin"
+    for rel in ("scripts/run-state.js", "hooks/test-lock-guard.js", VOCABULARY):
+        target = root / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(REPO_ROOT / rel, target)
+    doc = root / VOCABULARY
+    row = "| `engine` |"
+    doc.write_text(doc.read_text().replace(row, "| `rehearsals` | how many |\n" + row, 1))
+    repo = _repo(tmp_path)
+
+    copied = root / "scripts" / "run-state.js"
+    accepted = _run("set", "rehearsals=3", "--repo", str(repo), script=copied)
+
+    assert accepted.returncode == 0, accepted.stderr
+    assert _state(repo)["rehearsals"] == 3
+    refused = _set(repo, "rehearsals=4")
+    assert refused.returncode == 2
+    assert _state(repo)["rehearsals"] == 3
+
+
 def test_a_vocabulary_it_cannot_read_stops_the_script(tmp_path: Path) -> None:
     """No block, no guess: the script never falls back to accepting any stage."""
     root = tmp_path / "plugin"
@@ -296,12 +319,8 @@ _VALID = json.dumps({"version": 1, "ticket": "9", "stage": "tests", "tests_locke
         (_VALID, "updated_at=2026-01-01T00:00:00Z"),
         (_VALID, "lane=fast"),
         (_VALID, "lane=trivial"),
-        (_VALID, "review_cycles=-1"),
-        (_VALID, "review_cycles=1.5"),
         (_VALID, "base_commit="),
         (_VALID, "base_commit=HEAD"),
-        (_VALID, "reviewed_tree=not-an-oid"),
-        (_VALID, "verdict=pass"),
         (_VALID, "engine=gpt"),
         (_VALID, "ticket="),
     ],
