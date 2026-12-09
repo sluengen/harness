@@ -63,6 +63,11 @@ A run filing several tickets holds the whole set first: merge co-changes (spine
 *Filing*), search the queue once per survivor, then file in dependency order.
 One-at-a-time searches cannot see tickets the same run is still filing.
 
+Over a breakdown the proposal already cut the work, and each item's
+separable-or-sequential declaration (`authoring` → *Proposal spec*) is that cut:
+a run of sequential steps is one ticket, and each separable item is its own.
+Over findings and ledger entries, the co-change question is the filer's.
+
 ### Dependencies and priority
 
 Set both in the tracker's **native fields, never prose**. `work-discovery`
