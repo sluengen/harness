@@ -282,8 +282,10 @@ land inside a window.
    `shallow`: run the `next` it prints and ask again; the merges in step 7 need
    that history too, and the train's worktree shares the clone's objects. Any
    other exit 2, or exit 3 or 64, refuses: stop and report the `case`, or the
-   stderr where it prints none. No parked ticket and no `open` branch: report
-   it and stop. An empty train is not a miss.
+   stderr where it prints none. No parked ticket and no park branch: report
+   it and stop. An empty train is not a miss. A train with only `landed`
+   branches still runs: nothing boards, step 7 finds nothing to land, and step
+   12 deletes them.
 4. **Read the cord** as `work-discovery` → *Andon* reads it, and stop on a half it
    cannot read. While a cord is open the train boards only its fix: the cord
    ticket where it is parked, and any parked ticket whose branch carries a commit
