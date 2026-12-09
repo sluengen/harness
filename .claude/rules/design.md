@@ -13,7 +13,7 @@ Loaded when a file under `skills/design-system/assets/` or `docs/` is opened.
   `docs/index.html` is built from it by `build_design_tokens.py` beside it, and the gate
   fails on drift. Edit the source, never the generated block.
 - A token **value** appears nowhere in `docs/index.html` outside that generated region. A
-  hand-copied hex is a second copy that no longer tracks its source (ADR 0004, narrowed).
+  hand-copied hex is a second copy that no longer tracks its source.
 - `docs/index.html` advertises the plugin surface, and the inventory is compared against
   the tracked tree unit by unit. A unit added or renamed is a page edit in the same change,
   and the printed count on a card is the length of the list beneath it.
@@ -26,17 +26,16 @@ Loaded when a file under `skills/design-system/assets/` or `docs/` is opened.
 **Why they are here and not under `skills/design-system/assets/`.** That directory is
 `paths.design_system` *and* the tree `/harness:hydrate` copies into every consumer with
 the design layer on, so anything written there about *the harness* reaches a repo it is
-false about (#667). Those files are scaffolds for whoever receives them; this file is
+false about. Those files are scaffolds for whoever receives them; this file is
 repo-owned, ships nowhere, and loads on exactly the paths where these rules apply.
-**Writing a harness-specific rule into a tier README re-opens #667** — it belongs
-here.
+**A harness-specific rule never goes into a tier README** — it belongs here.
 
 - **The page states what is, not what is aspirational.** `docs/index.html` is a record
   of a process that runs today — the install path, the lifecycle, the gate, the
   surface — not a pitch. A claim the page cannot back with a command, a file or a test
   does not belong on it. The inventory half is held mechanically by
   `tests/unit/test_landing_page_inventory.py`; the rest of the page's prose is
-  unguarded and rests on this rule alone (#482).
+  unguarded and rests on this rule alone.
 - **One skin, no re-skinning mechanism.** There is no branding resolver, no per-tenant
   override and no build-time variant. The token substrate exists to give the page's
   existing palette names and structure, not to make it swappable.
@@ -51,19 +50,17 @@ here.
   | `--quality` | enforcement and health | the hooks inventory, the refuses badge, the lanes-and-holds card, the train-cannot-land card, the dogfood card |
 
   A new surface introducing a fifth "brand" hue unrelated to a domain is a finding.
-  The token *names* are inherited from the retired Four Loops model the page presented
-  before #482 and are deliberately not renamed — that is a token-source change, not a
-  page change — so read each name as the label of the domain in this table, not of a
-  loop.
+  The token *names* do not describe these domains and are deliberately not renamed —
+  renaming is a token-source change, not a page change — so read each name as the label
+  of the domain in this table.
 - **Self-contained is a brand constraint, not just a build detail.** The page renders
   standalone with **no external resource request at render time** — no external
   stylesheet, script, image, iframe or web font, and no CSS `url()`/`@import` pointing
   at a remote host. A navigation link (`<a href="https://…">`) is fine: a click, not a
   load-time fetch. Any pattern or primitive proposed for this page must stay renderable
-  from the single committed HTML file. It is **stated, not enforced** — the guard that
-  failed the gate on a violation went with the pre-v5 cull (ADR 0017 D5) and has not
-  been re-established — so a change adding a remote fetch is caught by reading the diff
-  or not at all.
+  from the single committed HTML file. It is **stated, not enforced** — no guard fails
+  the gate on a violation — so a change adding a remote fetch is caught by reading the
+  diff or not at all.
 - **Density favours a scannable reference over a marketing page.** The page packs its
   hero, principle cards, install steps, lifecycle lanes, gate panel, inventories and
   dogfood cards into one scroll: compact cards with a fixed internal rhythm (heading →

@@ -3,7 +3,7 @@ name: CI
 on:
   push:
     branches: [main, dev]
-  # Pull-request runs are raised for `dev` only (#485). The nightly promotion
+  # Pull-request runs are raised for `dev` only. The nightly promotion
   # opens a `dev -> main` pull request using GITHUB_TOKEN, and a PR opened by a
   # workflow with that token produces runs in an approval-required state — which
   # nothing unattended can approve. Including `main` here would put a second,
@@ -51,25 +51,19 @@ jobs:
   lint-and-test:
     runs-on: ubuntu-24.04
     # A backstop, not a budget: it must exceed the whole gate with room to
-    # spare. The gate runs in well under a minute since #435 deleted the docker
-    # stage that used to build an uncached image under a 600s allowance.
+    # spare. The gate runs in well under a minute.
     timeout-minutes: 20
 
     steps:
-      # Full history, and as of #588 **no gate stage requires it**. It was added
-      # by #580 for the start-of-cycle version guard, which compared the index
-      # against the branch named under `branches.release` and skipped on every
-      # push under the bare shallow checkout that stood here. #588 deleted that
-      # guard and the cycle-start obligation with it, and a sweep at that ticket
-      # found no other gate-time reader of a release ref: every remaining test
-      # that touches git either reads the index or builds its own scratch repo.
+      # Full history, and **no gate stage requires it**: no gate-time check reads
+      # a release ref, and every test that touches git either reads the index or
+      # builds its own scratch repo.
       #
       # The key stays, and that is a decision rather than an oversight. Removing
       # it is an untested change to the one checkout every gate run depends on,
-      # against a saving this repo does not have to make (1781 commits, 22 MB of
-      # history at #580); the best change is the one not made (P0). What is gone
-      # with the guard is the *guard on this key* — nothing now fails if a later
-      # edit re-shallows the clone, which is correct while nothing reads it.
+      # against a saving this repo's small history does not need; the best change
+      # is the one not made (P0). Nothing guards this key — nothing fails if a
+      # later edit re-shallows the clone, which is correct while nothing reads it.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0

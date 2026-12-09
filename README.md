@@ -45,7 +45,7 @@ make.
 By default every run lands its own ticket as soon as it is reviewed. A repo with
 several builders sharing one integration branch can instead declare a
 `cadence:` block in `harness.yaml` — a timezone, an anchor time and a pitch in
-minutes — and put landing on a timetable (ADR 0024):
+minutes — and put landing on a timetable:
 
 - **Builders park.** `/routine` and an attended `/promote` stop at PASS: the
   ticket stays In Review with its branch pushed and a `parked` label, and still
@@ -181,7 +181,7 @@ gate.
 - **Guidance** — `skills/`, `agents/`, `hooks/`, `templates/`
 - **The gate** — `scripts/verify.sh`: ruff, mypy, pytest under a coverage floor,
   and a design-token drift check
-- **The guards** — `tests/unit/`, admitted under ADR 0017's rule: behaviour of
+- **The guards** — `tests/unit/`, admitted under one rule: behaviour of
   executable code, properties of the spine, integrity of shipped assets
 
 There is no runtime and no service. Python is tooling only; the hooks and the
@@ -206,14 +206,13 @@ The decisions are ADRs in [`specs/decisions/`](./specs/decisions/), indexed in
 [`specs/architecture-principles.md`](./specs/architecture-principles.md). The
 ones that set the current shape:
 
-- **ADR 0015** — the runtime is retired; the harness becomes a thin verification layer
-- **ADR 0017** — the guidance ships as a plugin, under one version
-- **ADR 0019** — purpose before proof: name what a check protects before
-  writing it
-- **ADR 0022** — the plugin is the whole deliverable, and the repo's declared
-  gate is the assurance
-- **ADR 0024** — on a cadence, builders park at PASS and one scheduled train
-  lands everything parked as one batch
+- **No runtime** — the harness is a thin verification layer
+- **One plugin** — the guidance ships as a plugin, under one version
+- **Purpose before proof** — name what a check protects before writing it
+- **The plugin is the whole deliverable** — and the repo's declared gate is the
+  assurance
+- **One train lands** — on a cadence, builders park at PASS and one scheduled
+  train lands everything parked as one batch
 
 What each component assumes the model cannot do, and the test that would retire
 it, is in [`specs/harness-assumptions.md`](./specs/harness-assumptions.md).

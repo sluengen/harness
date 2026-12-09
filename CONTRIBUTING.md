@@ -30,10 +30,8 @@ If you do open a PR:
   your cores under a coverage floor, and the drift guards over the generated
   artifacts. It takes well under a minute. Set `HARNESS_TEST_WORKERS` to override
   the worker count — `HARNESS_TEST_WORKERS=0` runs in the controller, which is
-  how you reproduce a failure that only appears under parallelism. (The suite
-  used to be split into dependency tiers so a fast loop could skip the slow half.
-  #435 deleted the runtime that made half of it slow, so there is no longer a
-  subset worth selecting.)
+  how you reproduce a failure that only appears under parallelism. No part of the
+  suite is slow enough to be worth skipping, so there is no subset to select.
 - **Prove a new guard by mutating what it guards.** A test written after the
   code, or one that was green the moment it was born, has not been shown to
   measure anything. `scripts/mutate.py` runs that proof: you write a TOML table
@@ -56,8 +54,7 @@ If you do open a PR:
   `errored`, never a verdict.
 
   Killing nothing is where it gets interesting, because that is **not** by itself
-  evidence of a weak guard — it is equally an edit that changed nothing, and
-  #209 spent two re-derivations learning the difference the expensive way. So an
+  evidence of a weak guard — it is equally an edit that changed nothing. So an
   entry may declare `observe`, argv appended to this interpreter and run inside
   the tree. On a would-be survivor it runs on both trees and the digests decide:
   differ → `survived`, printed `SURVIVED (LIVE)`, a real gap in the guard; match
@@ -71,9 +68,8 @@ If you do open a PR:
 
   It refuses before it writes a byte, in this order: a malformed **table**, a
   **containment** failure (the wrong tree), a **landing** failure (`old` absent
-  or ambiguous), a red **baseline** — which is now the first thing standing
-  between a mutation report and an ungated tree, #621 having retired the gate
-  lock with the marker it read — a mistyped **prediction**, and an unusable
+  or ambiguous), a red **baseline** — the first thing standing between a
+  mutation report and an ungated tree — a mistyped **prediction**, and an unusable
   **observable** (nondeterministic, or already failing on the pristine tree). It
   backs up every target before touching any and restores only from those
   backups. The table stays outside the repo — only the mechanism is versioned.
@@ -86,9 +82,9 @@ If you do open a PR:
   thing you are about to assert is a test's job at all. A sentence pinned
   verbatim is the one shape that fails both ways — it breaks on a benign
   rewording and stays green when the rule is inverted — so a mutation table over
-  it proves only that the bytes are still there. The decision behind the rule,
-  and the triage that applied it to the guards already in this tree, are in
-  [ADR 0016](specs/decisions/0016-tests-own-structure-and-negative-space.md).
+  it proves only that the bytes are still there. The decision behind the rule is
+  in the decision index in
+  [`specs/architecture-principles.md`](specs/architecture-principles.md).
 
 - **Shared test helpers live in underscore modules** — [`tests/_gitutil.py`](tests/_gitutil.py)
   for git, [`tests/unit/_prose.py`](tests/unit/_prose.py) for reading prose out of the
@@ -97,12 +93,10 @@ If you do open a PR:
   module is never an import target.
 
   This is not tidiness. A test module that is also a library cannot be deleted,
-  renamed or converted without an importer audit, and #467 found 30 modules
-  importing out of their siblings — enough that the ADR 0016 triage had to annotate
-  one module "Must keep exporting `_sentences`" in the middle of a pass whose whole
-  purpose was deciding what to delete. Helpers whose semantics genuinely differ keep
-  their own names in the shared home rather than being unified into one signature;
-  helpers local to a single guard stay in that guard.
+  renamed or converted without an importer audit, and a pass deciding what to
+  delete has to stop and preserve every export it finds. Helpers whose semantics
+  genuinely differ keep their own names in the shared home rather than being
+  unified into one signature; helpers local to a single guard stay in that guard.
 
 - **Describe the problem and the approach**, not just the diff.
 

@@ -12,14 +12,13 @@ this host alone.
   answers to a caller that is not a human at a prompt — a scheduled run fires
   `/routine`, a work-pull run falls back to `/assess`, `/routine` drives `/build`
   and then `/promote`, `/build` drives the review stage, and `/assess` drives
-  `/drain` — and the flag would refuse that caller (#564, #565, #627, #623).
+  `/drain` — and the flag would refuse that caller.
   What keeps `/drain` at the keyboard, and `/promote`'s release hop deliberate,
-  is the rule in each one's own body; the flag never enforced that for `/drain`'s
-  predecessor either.
+  is the rule in each one's own body, not the flag.
 - **Hooks.** `hooks/hooks.json` registers the five hooks at install; no per-repo
   wiring. Permissions and the unattended authorisations live in
   `settings/harness.json` as narrow `permissions.allow` rules: the host ignores
-  `autoMode` in project settings and drops `Bash(*)` in auto mode (#734).
+  `autoMode` in project settings and drops `Bash(*)` in auto mode.
 - **Sub-agents.** Each role in `agents/` is a native agent here, so its `tools`,
   `isolation`, `model`, `effort` and `skills:` all apply. The spine's *Roles*
   bullet is what a host without plugin agents does instead.

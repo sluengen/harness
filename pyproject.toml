@@ -5,14 +5,12 @@ description = "A Claude Code and Codex plugin that runs a repo's delivery loop w
 readme = "README.md"
 requires-python = ">=3.11"
 # One licence for everything — the guidance the plugin ships and the repo's own
-# scripts and guards alike. The AGPL side existed for the retired runtime
-# (ADR 0015); the dated Decision block in specs/architecture-principles.md
-# records the move to MIT-throughout (2026-08-18).
+# scripts and guards alike.
 license = "MIT"
 authors = [{ name = "Scott Luengen" }]
 
-# No runtime dependencies. ADR 0015 replaces the runtime with deterministic
-# gates and agent-host hooks; `scripts/` is stdlib only, and everything the gate
+# No runtime dependencies. There is no runtime, only deterministic gates and
+# agent-host hooks; `scripts/` is stdlib only, and everything the gate
 # needs is in the `dev` extra below.
 
 [project.optional-dependencies]
@@ -20,7 +18,7 @@ dev = [
     "pytest>=7.4",
     "pytest-cov>=4.1",
     "pytest-timeout>=2.3",
-    # The gate's parallel stage (#358). Deliberately not wired into `addopts`:
+    # The gate's parallel stage. Deliberately not wired into `addopts`:
     # parallelism belongs to the gate, not to an ad-hoc `pytest <file>::<test>`,
     # which stays serial, live-output and debuggable.
     "pytest-xdist>=3.5",
@@ -28,7 +26,7 @@ dev = [
     "mypy>=2.0.0",
 ]
 
-# This repo is no longer a distributable Python package (ADR 0015): there is no
+# This repo is not a distributable Python package: there is no
 # importable module, no console script, and nothing to build a wheel from. The
 # whole gate still runs through `uv run --extra dev`, which needs a venv — so
 # tell uv to build the environment without attempting to install the project
@@ -55,11 +53,11 @@ warn_unused_configs = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
-# No marker survives this repo's own suite — the tier markers went with the
-# runtime (#435), and the one `@pytest.mark.fast` in the tree is a string
-# literal in a synthetic child project that registers it in its own ini. The
-# flag is kept anyway: with no `markers` list, *any* marker is a collection
-# error, so a typo'd or reintroduced marker fails loudly instead of warning.
+# This repo's own suite uses no marker — the one `@pytest.mark.fast` in the
+# tree is a string literal in a synthetic child project that registers it in
+# its own ini. The flag is kept anyway: with no `markers` list, *any* marker is
+# a collection error, so a typo'd or reintroduced marker fails loudly instead of
+# warning.
 # Per-test timeout (requires pytest-timeout). Prevents a hung test from
 # consuming the full CI job budget; the job-level timeout-minutes is a
 # secondary backstop.
