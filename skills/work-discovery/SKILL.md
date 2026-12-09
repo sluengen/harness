@@ -17,13 +17,13 @@ Run this check **before ranking anything**. Read the cord as `tracker` → *The 
 
 While a cord is open it is the only ticket this skill may return, and the limit step does not run. The line being stopped is one question; whether this run repairs it is a second, and *A claimed cord* answers it.
 
-If the cord read is refused, cannot find the priority field, or is incomplete after one re-read, stop the tick and name which of those it was: ranking cannot see a cord it could not read, so a run that degrades to ranking walks past an open P1 bug and says nothing.
+A cord read that stopped at its limit gets one re-read at a higher limit, and until that re-read finishes nothing is ranked and no later pick is planned. If the cord read is refused, cannot find the priority field, or is incomplete after the re-read, stop the tick and name which of those it was: ranking cannot see a cord it could not read, so a run that degrades to ranking walks past an open P1 bug and says nothing.
 
 Name each open bug the cord read left unpriced, once, so the operator can price it; it stops nothing. Under a stopped line, *What a stopped tick outputs* governs instead, and nothing is named.
 
 ### A claimed cord is somebody's repair
 
-A cord another run is repairing stops the line for this run too, but a second repair of one defect doubles the build, review and landing. Read the claim as `tracker` → *The andon cord* defines it.
+A cord another run is repairing stops the line for this run too: the open cord settles that. The claim answers only the second question, whether this run repairs it, and a second repair of one defect doubles the build, review and landing. Read the claim as `tracker` → *The andon cord* defines it.
 
 - **A live claim.** Report the stopped line and return no pick. This is the one case where the cord is not this run's to start.
 - **A parked cord.** Its fix waits for the landing train: report the stopped line, the park's age and its branch, and return no pick.
