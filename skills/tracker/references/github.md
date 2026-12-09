@@ -357,7 +357,7 @@ A ticket closed as **Canceled** — declined, absorbed or superseded — takes
 `--reason "not planned"` and a comment giving the reason. Without it GitHub
 records the close as *completed*, and the declined ticket reads as shipped work.
 
-A merged PR naming the issue (`Fixes #<n>`, or the bare id in a branch, title, body or commit) closes it automatically — so name an id only when the PR actually completes that ticket (`tracker` sync rule 6).
+A merged PR naming the issue (`Fixes #<n>`, or the bare id in a branch, title, body or commit) closes it automatically — so name an id only when the PR actually completes that ticket (`tracker` → *Shared rules*).
 
 ### `create`, continued — dependencies and priority
 
