@@ -33,8 +33,13 @@ dead weight on every other task.
   is absent, and it is the consumer's from that moment. It is a reference
   implementation they edit, which is why it carries no `--repo` flag and why
   `skills/design-system/SKILL.md` says plainly which two constants they must rewrite.
-  A change that proposes writing an executable the plugin then keeps rewriting is a new
-  decision record, not a change to `hydrate`.
+  `scripts/comment-check.js` is the one exception, under an amendment to that decision
+  record: on request `/harness:hydrate` writes a stamped copy of it into a consumer as
+  `scripts/comment-check.cjs` and refreshes it on every later run, because a consumer's
+  CI has no plugin to run it from. That copy must run standalone under plain `node`
+  when given `--base`, so the detector loads `harness-config.js` only when no base is
+  passed. Any other change that proposes writing an executable the plugin then keeps
+  rewriting is a new decision record, not a change to `hydrate`.
 
 ## Hooks
 

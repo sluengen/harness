@@ -112,6 +112,17 @@ what a hydration writes and under which rule, then compare artefact by artefact.
   repository's own: leave it out of the report. Check both markers, because a
   rule keyed only on the current spelling stops firing for every repository
   hydrated under the old one.
+- **The comment-check copy.** Where `scripts/comment-check.cjs` exists and its
+  second line is the stamp `hydrate` step 9 writes (`/** harness@<version>: a
+  copy of the plugin's scripts/comment-check.js`…), compare the file with that
+  line removed against the installed plugin's `scripts/comment-check.js`:
+  `sed 2d scripts/comment-check.cjs | cmp - <plugin-root>/scripts/comment-check.js`.
+  Different bytes are drift: report the version the stamp names, the version in
+  the plugin's manifest, and the first differing byte `cmp` prints, and say that
+  another `/harness:hydrate` refreshes the copy. Same bytes are no finding,
+  whatever version the stamp names. A file there without the stamp is the
+  repository's own, and no file means the operator declined the copy; neither
+  is drift, so leave both out of the report.
 - **Scaffold and plumbing.** The specs directories `paths:` declares, the
   gate-ignore patterns in `.gitignore`, and the plugin enablement and
   marketplace provenance in `.claude/settings.json`. The path-scoped rules and

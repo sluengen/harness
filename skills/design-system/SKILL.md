@@ -21,8 +21,8 @@ to it — a file that does not exist has no repo-owned bytes to lose, and one th
 does is never rewritten. Copied
 bytes are the repo's from that moment: no later hydration rewrites one, which is
 what keeps this permitted — the plugin may ship a generator a consumer copies out
-once and owns thereafter, never an executable it keeps refreshing in a consumer's
-tree.
+once and owns thereafter, and none of these assets is an executable it keeps
+refreshing in a consumer's tree.
 
 **Per file, not per directory, and the distinction is load-bearing.** Step 5
 runs earlier in the same layer-on run and seeds `AGENTS.md` — the Codex twin of
