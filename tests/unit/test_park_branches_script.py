@@ -157,13 +157,10 @@ def fx(request: pytest.FixtureRequest, tmp_path: Path) -> Fixture:
     return Fixture(tmp_path, integration, remote)
 
 
-# --- the recorded mistakes ----------------------------------------------------------
-
-
 def test_a_park_branch_already_on_the_integration_branch_is_landed_not_open(fx: Fixture) -> None:
     a = fx.park("park/20261001T000000Z-a")
     fx.park("park/20261002T000000Z-b")
-    tip = fx.land(a)  # the checkout has not fetched since
+    tip = fx.land(a)
 
     code, payload, _, stderr = fx.run()
 
@@ -213,7 +210,7 @@ def test_a_branch_pushed_to_since_boarding_is_moved_even_when_its_boarded_commit
 def test_moved_wins_over_landed_when_the_new_tip_is_on_the_integration_branch(fx: Fixture) -> None:
     c1 = fx.park("park/a")
     c2 = fx.push_onto("park/a")
-    fx.land(c2)  # the new tip lands; the train only read c1
+    fx.land(c2)
 
     code, payload, _, stderr = fx.run("--expect", f"park/a={c1}")
 
@@ -221,9 +218,6 @@ def test_moved_wins_over_landed_when_the_new_tip_is_on_the_integration_branch(fx
     assert payload["branches"] == [
         {"branch": "park/a", "commit": c2, "expected": c1, "state": "moved"}
     ]
-
-
-# --- the rest of the contract -------------------------------------------------------
 
 
 def test_an_expected_branch_the_remote_deleted_is_gone(fx: Fixture) -> None:
@@ -290,9 +284,6 @@ def test_no_park_branches_is_an_empty_answer(fx: Fixture) -> None:
     assert payload["branches"] == []
 
 
-# --- refusals ---------------------------------------------------------------------
-
-
 def test_a_shallow_clone_refuses_and_names_the_unshallow(tmp_path: Path) -> None:
     fx = Fixture(tmp_path)
     a = fx.park("park/a")
@@ -333,7 +324,7 @@ def test_no_declared_integration_branch_refuses(tmp_path: Path) -> None:
 def test_an_unreadable_branches_block_refuses(tmp_path: Path) -> None:
     fx = Fixture(tmp_path)
     (fx.repo / "harness.yaml").unlink()
-    (fx.repo / "harness.yaml").mkdir()  # present, and no read of it succeeds
+    (fx.repo / "harness.yaml").mkdir()
 
     code, payload, _, _ = fx.run()
 
