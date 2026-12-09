@@ -34,15 +34,12 @@ unattended run — and confirm each one's own entry document reaches it. A rule
 filed in a reference only one role loads is invisible to every other role the
 same rule governs, and invisible is indistinguishable from absent.
 
-#690 is the shape. The rule that a fix whose diff reaches the as-built trigger
-is not a fix, and the lane is raised instead, was recorded in
-`skills/review-discipline/references/certifying.md` → *Record reality*. The
-reviewer loads that file at PASS — but the fix lane dispatches no reviewer, so
-the rule about the fix lane sat in the one document nobody in that lane opens,
-while the spine and `/build`, which the *builder* reads, still carried the
-pre-decision text. Read together the two were jointly unsatisfiable, and the
-builder had no way to find that out. `nano-erp`'s ERP-571 cost a cycle to the
-same shape.
+The shape to look for is a rule about a lane recorded only in a reference
+another role loads. The fix lane dispatches no reviewer, so a rule about the fix
+lane recorded only in a file the reviewer loads at PASS sits in the one document
+nobody in that lane opens, while the spine and `/build`, which the *builder*
+reads, still carry the text the rule replaced. Read together the two are jointly
+unsatisfiable, and the builder has no way to find that out.
 
 Reaching it is a pointer, not a copy. The role's own entry document names the
 canonical record and stops; restating the reasoning there gives the choice two

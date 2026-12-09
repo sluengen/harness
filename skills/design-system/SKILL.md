@@ -20,8 +20,9 @@ that table marks `on request`, which a repo asks for rather than receives.
 to it — a file that does not exist has no repo-owned bytes to lose, and one that
 does is never rewritten. Copied
 bytes are the repo's from that moment: no later hydration rewrites one, which is
-what keeps this inside ADR 0022 point 1, whose permitted pattern is exactly a
-generator copied out once and owned thereafter by the consumer.
+what keeps this permitted — the plugin may ship a generator a consumer copies out
+once and owns thereafter, never an executable it keeps refreshing in a consumer's
+tree.
 
 **Per file, not per directory, and the distinction is load-bearing.** Step 5
 runs earlier in the same layer-on run and seeds `AGENTS.md` — the Codex twin of
@@ -46,9 +47,8 @@ this one.** They are scaffolds: each tier states what belongs in it and what
 fills it, and the token values are a placeholder palette a consumer replaces.
 This directory is also *this* repo's own design system — `paths.design_system`
 resolves here — so the temptation to write the harness's own brand, voice and
-page into these files is permanent and was once acted on (#667: every tracked
-asset named the harness, and the root `README.md` told a consumer it had no
-end-users). This repo's own instance lives in `.claude/rules/design.md`, which
+page into these files is permanent, and an asset that gives in to it lands in
+every consumer describing the harness instead. This repo's own instance lives in `.claude/rules/design.md`, which
 ships nowhere. **An asset that can only be true of one repo does not belong
 here**, and the copy disposition is not the remedy: a mark is for an asset whose
 landing does something a deletion does not undo, and surplus prose is not that
@@ -135,8 +135,6 @@ directory sits — nested under `skills/` as it is in the harness, or a repo-roo
 2. **The page *outside* that region carries no hex literal that byte-equals a
    resolved token value.** Those are hand copies a region-only check cannot see,
    and a token revalue rewrites the region and leaves every copy silently stale.
-   Added at #466 after an assessment measured **21 such copies of 12 distinct
-   values** in a single page.
 
 Wire `--check` into the repo's gate; it names the literal, its line, and the
 `var(--…)` that replaces it.

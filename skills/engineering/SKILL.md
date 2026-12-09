@@ -34,7 +34,7 @@ Resolving the tension between principles is the work. When a change knowingly re
 
 ## Evidence before implementation
 
-ADR 0019 is the sole evidence matrix. Name what the change protects, then use its cheapest adequate evidence: executable behaviour and mechanically enforceable invariants begin RED and reach the smallest GREEN; a runtime floor needs its declaration plus functional execution on every supported environment. Review prose directly, and do not duplicate producer evidence in a consumer.
+Law 1 is the sole evidence matrix. Name what the change protects, then use its cheapest adequate evidence: executable behaviour and mechanically enforceable invariants begin RED and reach the smallest GREEN; a runtime floor needs its declaration plus functional execution on every supported environment. Review prose directly, and do not duplicate producer evidence in a consumer.
 
 ### Interrogate the criterion before you satisfy it
 
@@ -121,7 +121,7 @@ No completion claim without fresh evidence. Identify the command that proves the
 | Measurable criterion met | A test measuring the quantity and asserting the bound — a structural change that ought to reduce it is not proof that it did |
 | Ready for review | All of the above that apply at hand-off |
 
-A builder hands off on the targeted set because the reviewer's certifying gate runs over the same tree, and a builder's own run of that gate, change-aware or not, is one the ticket would pay for twice (#731) — except where the reviewer cannot run the gate, and the builder's run is then the only one. A failure in either that the diff does not explain is attributed before it is fixed: `worktree-isolation` → *A red base*.
+A builder hands off on the targeted set because the reviewer's certifying gate runs over the same tree, and a builder's own run of that gate, change-aware or not, is one the ticket would pay for twice — except where the reviewer cannot run the gate, and the builder's run is then the only one. A failure in either that the diff does not explain is attributed before it is fixed: `worktree-isolation` → *A red base*.
 
 **Reading the certifying gate.** The spine's *The two gates* defines it; four obligations follow for whoever runs it.
 
@@ -138,4 +138,4 @@ Whether a guard is evidence at all is four further rules, in [`references/specia
 
 **A guard is bounded by the change it guards.** State the guard-to-change ratio in the cost line (`templates/change.md` → *Cost*); above 3 : 1 the guard needs a recorded reason naming the user outcome it protects at this repo's stage. A second defence that shares an operand with the first is not a second defence, and an addition names what it retires — including the guard it has just made redundant (P0, P2).
 
-**A contract a consumer-owned file participates in ships with its migration.** Where a change moves a value, a variable's meaning, or a file's shape that a repo outside this one already carries — `harness.yaml`, the spine, a seeded rule — the change is not done until `/harness:hydrate`'s reconciliation carries the rewrite, and the evidence is a run against the **real** consumer files at the commit before their hand fix, never a scratch repo written to the new shape. A scratch repo is written by whoever is proving the point and agrees with them; the shapes that break are the ones nobody thought to write down. **The population this reaches is the repo-owned set and the generated regions inside it, and nothing else.** ADR 0022 point 1 stopped the plugin writing an executable it owns into a consumer, so there are no vendored plugin copies left to migrate; reconciliation is hydrate's permanent job, not a transition step, and this rule never licenses adding one.
+**A contract a consumer-owned file participates in ships with its migration.** Where a change moves a value, a variable's meaning, or a file's shape that a repo outside this one already carries — `harness.yaml`, the spine, a seeded rule — the change is not done until `/harness:hydrate`'s reconciliation carries the rewrite, and the evidence is a run against the **real** consumer files at the commit before their hand fix, never a scratch repo written to the new shape. A scratch repo is written by whoever is proving the point and agrees with them; the shapes that break are the ones nobody thought to write down. **The population this reaches is the repo-owned set and the generated regions inside it, and nothing else.** The plugin ships no executable it owns and rewrites inside a consumer's tree, so there are no vendored plugin copies to migrate; reconciliation is hydrate's permanent job, not a transition step, and this rule never licenses adding one.

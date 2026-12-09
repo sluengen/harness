@@ -1,6 +1,6 @@
 # The improvement ledger
 
-An improvement is proposed, never filed (`review-discipline` → *bugs are filed; improvements are proposed*). The **improvement ledger** is where an improvement lands so it outlives the work that raised it: one standing issue per repo, holding every entry as a comment. `tracker` → *`ledger`* owns how it is found, opened and migrated from the pre-#547 `proposals-ledger` label; this file owns what goes in it and which ledger receives it.
+An improvement is proposed, never filed (`review-discipline` → *bugs are filed; improvements are proposed*). The **improvement ledger** is where an improvement lands so it outlives the work that raised it: one standing issue per repo, holding every entry as a comment. `tracker` → *`ledger`* owns how it is found, opened and migrated from the legacy `proposals-ledger` label; this file owns what goes in it and which ledger receives it.
 
 **Entries accumulate as memory, not as promises.** Nothing in the ledger expires, nothing auto-drops, and no entry is owed a build; an entry is what the loop noticed, kept where the operator can find it. An entry leaves only at a drain, marked **done**, **folded** into a ticket, or **dropped** — dropped in writing, with its reason.
 
