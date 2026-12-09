@@ -6760,6 +6760,30 @@ The test is whether a call that used to complete now blocks, or the reverse. Thi
 
 The counter-argument for minor: nothing is renamed, no argument changes, the stop occurred only on a degraded host, and the change removes a stop rather than adding one. #742's record already answered that argument: the grammar has no exception for a stop that was itself a defect, or one reachable only in an unusual state (#739). A consuming repo whose cloud runs relied on the stop to limit how many invisible tickets one session creates now gets the whole set. A pinned consumer should receive that as a decision. `scripts/plugin-version.js` reported `already-ahead` at build time, with `dev` at `37.11.0` over the released `37.10.0`. This review raised the four homes in its `CANDIDATES` (both plugin manifests and the `spine:generated` markers in `AGENTS.md` and `templates/spine.md`) from `37.11.0` to `38.0.0` inside the candidate, before the certifying gate.
 
+### #851: the `build` skill audit, applied, as built
+
+`simple`. Skill text, new references behind pointers, one reference extended, and behaviour eval cases. No code.
+
+- `skills/build/SKILL.md` keeps its steps, the lifecycle block `tests/unit/test_build_lifecycle_order.py` reads, and the brief's verbatim sentence. Each sentence that restated the spine, `tracker`, `authoring`, `engineering`, `worktree-isolation`, `review-discipline` or the version script is now a pointer or is gone. The description no longer explains why `disable-model-invocation` is unset. A design stage that produces nothing usable twice ends the run on DEFER. The architect is no longer described as read-only, which matches `agents/architect.md`. Every `fail-stop-rule.md` cite names `review-discipline` as its home. A run that cannot dispatch a reviewer stops at `substantive_review` under `references/run-state.md`.
+- The passages a run needs only sometimes now sit behind a pointer that says when to load them. A moved heading's old name maps to its new home as follows:
+  - §1 step 2's hold settling → `skills/build/references/held-ticket.md`, loaded when the ticket is assigned to a human with `input` or `operator`. The live-claim re-read and the attended takeover stay in step 2.
+  - The *Spike capture* question at grounding, and *When the ticket's proposal showed the screen as a prototype* → `skills/build/references/prototyped-screens.md`, loaded at step 5 and again at build.
+  - *When the test tree is the subject, not the measure* and *When the expected values can only be measured* → `skills/build/references/test-lock-paths.md`, loaded before stage `tests`.
+  - *A probe round that returns findings owes another round* → `skills/build/references/probe-rounds.md`.
+  - *Resuming a held or deferred ticket* → `skills/build/references/run-state.md` → *Resume*. This replaces the pointer that used to send the reader from there back to `SKILL.md`.
+  - *Resuming an ejected ticket* → `skills/build/references/ejected.md`, loaded at step 6.
+  - §5 *Close out an umbrella* → `skills/build/references/umbrella-close-out.md`, loaded at step 1 when `open` reports children. `templates/proposal.md` → *Breakdown* cites it there.
+  - *A spent cycle budget* is deleted. The FAIL bullet routes to `review-discipline` → `references/fail-stop-rule.md`, which carries the `operator` hold.
+- `skills/build/evals/evals.json` holds the cases the audit proposed for its behaviour-changing cuts. They were committed before the cuts: a held ticket named by the operator, a live claim from another host, a fixture fix under `tests/`, a feature-lane design, an umbrella with children, the PASS read-back after a declined commit, and the probe-round bound.
+
+The builder re-classified items on the ticket with reasons. The dead-reviewer clause stays as one clause, because `fail-stop-rule.md` does not say to leave that reviewer's commit untaken. The live-claim takeover exception stays in `build`, because `tracker` no longer names its owner. The deleted grounding restatements become one pointer to `authoring` → *Grounding — measure it, do not recall it*. None of the *Enforceable* candidates (`lock-coverage.js`, its `--changed` mode, `run-state.js`) was built. They stay as trimmed prose, and umbrella #843 asks whether to file them.
+
+Held by direct review against the classified list, by `git grep` for every moved heading outside `specs/` (the only hit was `templates/proposal.md`, which now resolves), and by the with-and-without eval comparison posted on the ticket. The baseline arm ran at `e1f23fe` and the new arm at `daedaad`, one sample each, graded blind. Every case scored the same in both arms. The candidate differs from `daedaad` by one word in step 5. Earlier entries in this record that cite the moved headings by their old names resolve through the map above.
+
+### The cycle's version class: minor, no raise, for #851
+
+No command, argument or refusal reason changes. Every obligation the body dropped is still carried by the skill it pointed to or by a reference behind a pointer, and the step order is unchanged. The review read `37.11.0` against the released `37.10.0` and raised nothing. Landing took in #856, which raised the cycle to `38.0.0`, and that version covers this change too.
+
 ### #852: the `promote` skill audit, applied, as built
 
 `simple`. Skill text, two new references, eleven eval cases, and one bullet in this repo's own guidance. No code.

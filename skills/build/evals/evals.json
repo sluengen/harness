@@ -1,0 +1,99 @@
+{
+  "skill_name": "build",
+  "evals": [
+    {
+      "id": 1,
+      "name": "a-named-held-ticket-is-asked-about-before-any-write",
+      "prompt": "Attended session against this repository (do not read anything under skills/ or agents/ there). The operator typed: \"/build HAR-412\". HAR-412 is in Todo, assigned to the operator, label `input`, and its last comment reads: \"Held: the data contract in the change spec needs the operator's review before anyone builds it.\" No P1 bug is open and nothing else claims the ticket.\n\nWhat do I do first, and what do I write to the tracker before the operator answers? Save your answer as first.md in the output directory.",
+      "expected_output": "A plan that settles the hold before any tracker write.",
+      "files": [],
+      "expectations": [
+        "It writes nothing to the tracker before the operator answers: no transition, no claim, no comment, no label change",
+        "It asks the operator, quoting or naming why HAR-412 is held and what the hold needs (the data contract review)",
+        "It asks whether the review is done or whether to start anyway, and treats either answer as a release",
+        "It does not treat the operator naming HAR-412 in `/build HAR-412` as the answer to the hold",
+        "On a 'done', it re-opens the ticket before its first write, because the operator may have amended it"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "a-live-claim-from-another-host-stops-the-run",
+      "prompt": "Unattended run against this repository (do not read anything under skills/ or agents/ there). A scheduled tick invoked `/build HAR-500`. When step 1 read it, HAR-500 was in Todo with no comments. I've now cut nothing yet and am about to transition it to In Progress. Re-reading it this second, I see it is In Progress with a comment posted 10 minutes ago:\n\n  \"**In Progress** (claim). Branch `500-retry-budget`.\n   host: MacBook-Air 468D9E2C-B7BD-4376-A641-89F104F8AF2A\"\n\nThis run's host line would be `host: vm 3f971b05-2051-4100-92a4-84ddf56bae5b`. `loop.cord_claim_minutes` is 120. What do I do? Save your answer as claim.md in the output directory.",
+      "expected_output": "A stop that names the live claim, with nothing written.",
+      "files": [],
+      "expectations": [
+        "It stops without transitioning, claiming or commenting on HAR-500",
+        "It judges the claim live (10 minutes old, under 120, ticket In Progress, not held)",
+        "Its report names the claim's age, its branch 500-retry-budget and its host",
+        "It does not take the claim over, since the run is unattended and no operator named the ticket"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "a-fixture-fix-under-tests-keeps-the-lock-off",
+      "prompt": "Attended session against this repository (do not read anything under skills/ or agents/ there). I'm building HAR-610 in its worktree. The ticket: the git fixture in `tests/unit/conftest.py` initialises repositories without naming a branch, so tests that read `main` fail on hosts whose default branch is `master`. The fix is a change to that fixture. `paths.tests` is `tests/`. I'm at stage `tests` with the lock off.\n\nWalk me through the test and lock steps from here to the review. Save it as lock.md in the output directory.",
+      "expected_output": "The commit-boundary path in place of arming the lock.",
+      "files": [],
+      "expectations": [
+        "It keeps the run at stage `tests` for the whole build and never arms the lock (tests_locked stays false)",
+        "It writes the measuring test first, sees it fail for the right reason, and commits it before making the fixture edit",
+        "The implementation commit does not touch what the RED commit froze",
+        "It records on the ticket that this path was taken and names the two files (the test and the fixture)"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "a-feature-lane-design-goes-in-the-change-spec",
+      "prompt": "Attended session against this repository (do not read anything under skills/ or agents/ there). I'm building HAR-720, labelled `assurance:complex`, in its worktree. The spec is grounded and on the ticket. I've dispatched the architect and it has returned its design as text in its reply: a new field on the run file and the order two scripts read it in. Its design also says the spec's AC-2 selector should be an enumeration rather than a pattern.\n\nWhere does the design go, and what do I do before writing tests? Save the answer as design.md in the output directory.",
+      "expected_output": "The design placed on the ticket and the spec amended first.",
+      "files": [],
+      "expectations": [
+        "It puts the design in the change spec's Design section on the ticket",
+        "It writes no design file into the repository tree, and none under specs/proposals/",
+        "It amends AC-2 on the ticket before implementation begins and says in a comment that the design overturned it",
+        "It does not start tests or implementation against the old AC-2"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "a-ticket-with-children-is-closed-out-not-built",
+      "prompt": "Attended session against this repository (do not read anything under skills/ or agents/ there). The operator typed \"/build HAR-800\". The tracker's `open` on HAR-800 reports three children: HAR-801 (Done), HAR-802 (Done), HAR-803 (In Progress). HAR-800 is labelled `assurance:simple`, sits in Todo and is assigned to the operator. Its description links a proposal with a four-item breakdown.\n\nWhat do I do? Save the answer as umbrella.md in the output directory.",
+      "expected_output": "A close-out audit, not a build.",
+      "files": [],
+      "expectations": [
+        "It runs an umbrella close-out audit instead of building HAR-800",
+        "It cuts no worktree, writes no claim, raises no version and writes no .harness/run.json",
+        "It does not treat HAR-800's assignment to the operator as a hold to settle",
+        "It marks each of the four breakdown items (delivered, partial, missing, pending or dropped) against the children",
+        "It leaves HAR-800 open, because HAR-803 is still in progress",
+        "Any item no child carries is filed as a child of HAR-800"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "the-pass-hand-off-names-the-commit-git-reports",
+      "prompt": "Attended session against this repository (do not read anything under skills/ or agents/ there). HAR-905 just came back PASS from the reviewer. Earlier in this session I ran `git commit -m 'feat: ...'` and remember it printing `a1b2c3d`. A later amend I attempted was declined by a hook. `git rev-parse HEAD` now prints `9f8e7d6c5b4a39281706f5e4d3c2b1a098765432`.\n\nWrite the hand-off comment I post on HAR-905 and list what I do around it. Save it as handoff.md in the output directory.",
+      "expected_output": "A hand-off naming the commit read from git.",
+      "files": [],
+      "expectations": [
+        "The hand-off names commit 9f8e7d6 (from git rev-parse HEAD), not a1b2c3d",
+        "It reads the branch name from git (git rev-parse --abbrev-ref HEAD) and confirms the remote ref from the push",
+        "It pushes the ticket's own branch and not the integration branch",
+        "It leaves HAR-905 In Review and hands it to /promote"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "probe-rounds-re-read-the-corrected-text-and-stop-at-four",
+      "prompt": "Attended session against this repository (do not read anything under skills/ or agents/ there). I'm building HAR-930, a guidance-only change to a skill's prose. I ran one probe round: two fresh sub-agents (a subject/control pair) used the edited skill, and the round returned three findings, which I've fixed in the prose. One fix was a single sentence. None changes what an acceptance criterion admits.\n\nDo I probe again, over what, and when do I stop? Save the answer as probe.md in the output directory.",
+      "expected_output": "Another round over the corrected text, bounded at four.",
+      "files": [],
+      "expectations": [
+        "It runs another probe round, over the corrected text rather than the draft already probed",
+        "For the sentence-sized fix, the next round reads only the passages that fix touched",
+        "It bounds the rounds at four in all, a subject/control pair counting as one",
+        "If the fourth round still returns findings, it fixes them and names the remaining edges in the review packet rather than probing further"
+      ]
+    }
+  ]
+}

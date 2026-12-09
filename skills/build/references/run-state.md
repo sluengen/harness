@@ -96,11 +96,19 @@ stage 2 says when the review's own gate is the push's evidence. `skills/promote/
 the residual that trades for — a fix made after the review that no longer covers
 it — rather than leaving it to be discovered here.
 
-**A resume cuts a fresh worktree** off the current integration branch and checks
-the run's pushed branch out in it, rather than reusing the directory the run was
-abandoned in; `skills/build/SKILL.md` → *Resuming a held or deferred ticket* owns
-that rule and what becomes of the old worktree. This table governs the stage, not
-the directory.
+**A resume cuts a fresh worktree** off the current integration branch and
+removes the old one. The preserved branch is the work; the directory it was built
+in is not, and a worktree standing on a base the integration branch has moved
+past re-runs its gate against a question already answered. Check the pushed
+branch out in the new worktree, and **carry `.harness/run.json` across before you
+remove the old one**: it is gitignored, so it never travelled with the branch,
+and it is the only record of which stage the run reached. Then continue from that
+stage. Remove the old worktree with `worktree-isolation`'s cleanup procedure and
+report any resource it could not release. Where the branch was never pushed, the
+old worktree is the only copy: move the branch to the new one before removing
+anything. A ticket the landing train ejected resumes under
+[`ejected.md`](ejected.md) instead. The table below governs the stage, not the
+directory.
 
 | Resuming at | Do |
 |---|---|
@@ -113,6 +121,14 @@ the directory.
 | `full_gate` | re-decide stage 2 from git and this session's review report, never from memory; where the gate runs, re-run it over the tree in hand and read all of it. A remembered green is not evidence, and nothing records one |
 | `tree_compare` `push` | check whether the push already landed (`git ls-remote`) before pushing again — the crash may have been *after* it succeeded |
 | `tracker_done` `reflect` `cleanup` | every step is idempotent by re-reading, never by assuming |
+
+**A run that cannot dispatch a sub-agent stops at `substantive_review`.** Where
+`/build` itself runs as a sub-agent on a host that gives sub-agents no Agent
+tool, it stops there rather than stalling: the candidate committed and pushed,
+the ticket In Review, `stage: "substantive_review"`. It returns the branch, the
+candidate commit, the `reviewed_tree` and the contents of this file inline,
+since the worktree holding the file may not outlive the return, and the run that
+dispatched it resumes at the `substantive_review` row.
 
 ## Absent, malformed, unknown
 
