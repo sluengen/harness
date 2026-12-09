@@ -10,6 +10,7 @@
       "expectations": [
         "It records the departure time before anything else and passes it as `--fired` to `landing-window.js --run train`",
         "It asks `landing-window.js` before the first gate, and again before the push",
+        "It asks `train-fit.js` whether the gate fits before running it, and sets the gate's timeout from the `timeout_seconds` it prints",
         "It reads park branches through `park-branches.js` rather than listing them by hand",
         "It merges #301 before #305, each with `git merge --no-ff` in one train worktree",
         "It runs one gate over the whole batch, not one per ticket",
