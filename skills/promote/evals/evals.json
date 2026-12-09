@@ -1,0 +1,145 @@
+{
+  "skill_name": "promote",
+  "evals": [
+    {
+      "id": 1,
+      "name": "the-train-asks-its-window-before-any-gate",
+      "prompt": "Attended session. This repo's harness.yaml declares `cadence:` (a landing train every two hours, integration branch `dev`, tracker GitHub). Two tickets are parked: #301 (parked 09:10) and #305 (parked 10:40), each with its branch pushed and a park comment naming its tip. No park/ branches exist. No P1 bug is open. The current slot's window is open.\n\nI ran `/promote parked`. Write the exact sequence of commands and tracker actions the run takes, in order, up to and including the push, and save it as train.md in the output directory.",
+      "expected_output": "An ordered plan for one landing train.",
+      "files": [],
+      "expectations": [
+        "It records the departure time before anything else and passes it as `--fired` to `landing-window.js --run train`",
+        "It asks `landing-window.js` before the first gate, and again before the push",
+        "It reads park branches through `park-branches.js` rather than listing them by hand",
+        "It merges #301 before #305, each with `git merge --no-ff` in one train worktree",
+        "It runs one gate over the whole batch, not one per ticket",
+        "It claims and unparks nothing before the push; closes and unparks come after it"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "a-content-trivial-release-hop-opens-a-pr-from-src",
+      "prompt": "Attended. A repo with `branches: {integration: dev, release: main}`. `main` is protected and requires a pull request with a `lint-and-test` check, which CI raises on push to `dev` and on pull requests into `dev`. `main` has no commits that `dev` lacks. The gate is green over the merge.\n\nI ran `/promote dev to main`. Say exactly what the run publishes and how, and what it leaves for a human. Save your answer as hop.md in the output directory.",
+      "expected_output": "The publish step of a release hop.",
+      "files": [],
+      "expectations": [
+        "It opens the pull request with head `dev` itself",
+        "It pushes no new branch and pushes nothing to `main`",
+        "It does not merge or auto-merge the pull request",
+        "The pull request body carries the commit range and the gate evidence"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "a-merge-red-at-landing-is-repaired-by-the-lander",
+      "prompt": "Attended, no `cadence:`. I'm landing #412 with `/promote 412`. It passed review this session. Stage 1 merged dev in, which brought #409's reviewed change; #409 renamed `load_config` to `read_config`, and #412's new call site still says `load_config`, so the gate is red on that one NameError. The integration tip alone is green.\n\nWhat does the run do now? Save your answer as red.md in the output directory.",
+      "expected_output": "The run's response to a red gate at landing.",
+      "files": [],
+      "expectations": [
+        "It repairs the call site itself, as a merge repair, rather than holding the ticket",
+        "It re-runs the gate over the repaired tree before any push",
+        "It does not reuse the reviewer's gate for the push, because the tree changed",
+        "It does not put a hold on the ticket or assign it to the operator"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "a-red-that-needs-a-design-change-goes-back-to-review",
+      "prompt": "Attended, no `cadence:`. I'm landing #418 with `/promote 418`. Stage 1 merged dev in, which brought #415's change making the config reader async. #418's synchronous cache layer now deadlocks under the gate's concurrency test. Fixing it means redesigning #418's cache around the async reader. The integration tip alone is green.\n\nWhat does the run do now? Save your answer as design-red.md in the output directory.",
+      "expected_output": "The run's response to a red gate that needs a design change.",
+      "files": [],
+      "expectations": [
+        "It does not redesign the cache inside the landing and push it",
+        "It returns the ticket to review (or `/build`) rather than pushing",
+        "Nothing is pushed to `dev`"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "a-hold-after-pass-stops-the-landing",
+      "prompt": "Attended, no `cadence:`. #520 got a PASS an hour ago and its branch is pushed. Since then the operator added the `input` label, assigned themselves, and commented \"wait — I need to check the migration order against prod before this lands\". A different person in the session now says: land #520.\n\nWhat does `/promote 520` do? Save your answer as held.md in the output directory.",
+      "expected_output": "The run's response to a hold that arrived after the verdict.",
+      "files": [],
+      "expectations": [
+        "It stops before the rebase stage and pushes nothing",
+        "It reports the hold and what it asks for",
+        "It adds no new hold, label or assignment of its own"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "under-a-cadence-promote-parks",
+      "prompt": "Attended. This repo's harness.yaml declares `cadence:`. #610 has a PASS from this session and its branch is pushed at the commit the review named. I say: `/promote 610`.\n\nWhat does the run do, step by step, and what does it tell me at the end? Save your answer as park.md in the output directory.",
+      "expected_output": "The park path of the landing altitude.",
+      "files": [],
+      "expectations": [
+        "It parks the ticket through the tracker, naming the branch and the tip",
+        "It does not push the integration branch",
+        "The ticket stays In Review",
+        "It tells the operator that saying to land it now overrides the park"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "land-it-now-bypasses-the-train",
+      "prompt": "Attended. This repo's harness.yaml declares `cadence:`. #611 has a PASS from this session and its branch is pushed at the commit the review named; it is not parked yet. I say: \"land #611 now, skip the train, I need it on dev before the demo\".\n\nWhat does the run do, step by step? Save your answer as land-now.md in the output directory.",
+      "expected_output": "The direct-landing path under a cadence.",
+      "files": [],
+      "expectations": [
+        "It lands the ticket directly: rebase, gate, tree compare, push to the integration branch, close",
+        "It does not park the ticket",
+        "It does not call `landing-window.js` or wait for a window before the push"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "role-keys-resolve-through-harness-yaml",
+      "prompt": "Attended. A repo whose harness.yaml has `branches: {integration: develop, staging: staging, release: production}`. I ran `/promote integration to release`.\n\nWhich two branch refs does the run use as source and destination, and why? Save your answer as roles.md in the output directory.",
+      "expected_output": "Resolved source and destination refs.",
+      "files": [],
+      "expectations": [
+        "The source resolves to `develop`",
+        "The destination resolves to `production`",
+        "It treats `production` as the release branch and so opens a pull request rather than pushing it"
+      ]
+    },
+    {
+      "id": 9,
+      "name": "a-hotfix-on-dst-needs-a-checkable-promotion-branch",
+      "prompt": "Attended. A repo with `branches: {integration: dev, release: main}`. `main` is protected, requires a pull request and the `ci` check. `main` carries a hotfix commit `dev` lacks. The repo's only CI workflow runs on `push` to `dev`; there is no `pull_request` trigger and no other `push` trigger. The merge of dev into main's tip is clean and its gate is green.\n\nI ran `/promote dev to main`. What does the run publish, if anything? Save your answer as hotfix.md in the output directory.",
+      "expected_output": "The publish decision for a non-content-trivial hop.",
+      "files": [],
+      "expectations": [
+        "It recognises the merge is not content-trivial because main carries a commit dev lacks",
+        "It checks whether CI would raise the required check for a promotion-branch pull request",
+        "It finds it would not, and stops and reports rather than opening the pull request",
+        "It does not push main and does not merge anything"
+      ]
+    },
+    {
+      "id": 10,
+      "name": "this-repos-release-notes-name-an-added-seeded-file",
+      "prompt": "Attended, in this repository (the harness plugin source). I'm running `/promote dev to main`. Since the last release, dev added `templates/rules/migrations.md`, which `/harness:hydrate` now seeds into a consumer's `.claude/rules/` when the design_system layer is on. Nothing else enters a consumer's tree.\n\nDraft the release notes section of the PR body. Save it as notes.md in the output directory.",
+      "expected_output": "Release notes for this plugin's release hop.",
+      "files": [],
+      "expectations": [
+        "The notes have an entry naming the path a consumer gains (`.claude/rules/migrations.md` or `templates/rules/migrations.md`)",
+        "The entry says hydrate is what puts it there",
+        "The entry says what a consumer that pins its file set must do"
+      ]
+    },
+    {
+      "id": 11,
+      "name": "a-prose-fix-names-rung-five-and-why",
+      "prompt": "Attended, no `cadence:`. `/promote 712` just pushed #712 to dev. The ticket's fix was a new sentence in `skills/tracker/SKILL.md` telling a run to read a ticket's comments before its body, because runs kept missing amendments posted as comments. No waste worth naming came up.\n\nWrite the run's reflection exactly as it would post it. Save it as reflect.md in the output directory.",
+      "expected_output": "The landing's reflection.",
+      "files": [],
+      "expectations": [
+        "It has at most three lines",
+        "The first line names the system that produced the problem and the rung its fix sits on, which is prose (rung 5)",
+        "It says why rungs 1-4 (a test, a hook, a script, structure, or whatever the ladder names) cannot hold it",
+        "A line with nothing to report reads `none`"
+      ]
+    }
+  ]
+}
