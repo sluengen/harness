@@ -424,3 +424,49 @@ def test_an_unreadable_input_file_refuses(tmp_path: Path) -> None:
     proc = _call(tmp_path, "read", "--comments", str(tmp_path / "absent.json"))
     assert proc.returncode == 2
     assert json.loads(proc.stdout)["case"] == "invalid-input"
+
+
+def test_read_takes_an_array_of_pages(tmp_path: Path) -> None:
+    """A thread fetched page by page and slurped into one array reads every page."""
+    first = _render(tmp_path, _moved())
+    second = _render(tmp_path, _train(landed=0, why="missed"))
+    answer = _read(
+        tmp_path,
+        [[{"body": "**Claim.** unrelated"}, {"body": first}], [{"body": second}]],
+        "--cause",
+        "moved",
+        "--landed",
+        "0",
+        "--why",
+        "missed",
+    )
+    assert [r["record"] for r in answer["records"]] == ["ejected", "train"]
+    assert answer["second"] is True
+    assert answer["two_in_a_row"] is True
+
+
+@pytest.mark.parametrize(
+    "shape",
+    ["issue-view", "linear", "pages-concatenated", "truncated-array", "bare-object"],
+)
+def test_read_refuses_json_that_is_not_a_comment_array(tmp_path: Path, shape: str) -> None:
+    """A JSON payload that is not an array of comments refuses rather than reading as no records.
+
+    Read as a plain stream, these shapes hold no record header at line start, so
+    the read would answer no second ejection and no empty train in a row, and
+    silently disable both holds.
+    """
+    body = _render(tmp_path, _moved())
+    comment = {"body": body}
+    payloads = {
+        "issue-view": json.dumps({"comments": [comment]}),
+        "linear": json.dumps({"data": {"issue": {"comments": {"nodes": [comment]}}}}),
+        "pages-concatenated": json.dumps([comment]) + json.dumps([comment]),
+        "truncated-array": json.dumps([comment])[:-1],
+        "bare-object": json.dumps(comment),
+    }
+    source = tmp_path / "comments.json"
+    source.write_text(payloads[shape], encoding="utf-8")
+    proc = _call(tmp_path, "read", "--comments", str(source), "--cause", "moved")
+    assert proc.returncode == 2, proc.stdout + proc.stderr
+    assert json.loads(proc.stdout)["case"] == "invalid-input"
