@@ -269,10 +269,21 @@ land inside a window.
    ticket it returns, and go straight to *Leaving*, every one of them left
    parked as `missed`, and every park branch reported `missed`. Exit 2 or any other failure refuses: stop and report the `case` it
    printed, or its stderr for exits 3 and 64, which print no `case`.
-3. **Run `tracker`'s `parked`, and list the park branches**
-   (`git ls-remote --heads <remote> 'refs/heads/park/*'`, in name order; the
-   full `refs/heads/` form, because a bare `park/*` also matches
-   `x/park/y`). Both empty: report it and stop. An empty train is not a miss.
+3. **Run `tracker`'s `parked`, and read the park branches:**
+
+   ```bash
+   node <plugin-root>/scripts/park-branches.js --repo <checkout> --remote <remote>
+   ```
+
+   Read the JSON line and the exit code; never list or classify park branches
+   in prose. Exit 0: each entry in `branches` is `open`, which boards, or
+   `landed`, already on the integration branch, which boards nothing, is not
+   counted as landed, and step 12 deletes, reported `landed earlier`. Exit 2
+   `shallow`: run the `next` it prints and ask again; the merges in step 7 need
+   that history too, and the train's worktree shares the clone's objects. Any
+   other exit 2, or exit 3 or 64, refuses: stop and report the `case`, or the
+   stderr where it prints none. No parked ticket and no `open` branch: report
+   it and stop. An empty train is not a miss.
 4. **Read the cord** as `work-discovery` → *Andon* reads it, and stop on a half it
    cannot read. While a cord is open the train boards only its fix: the cord
    ticket where it is parked, and any parked ticket whose branch carries a commit
@@ -287,8 +298,8 @@ land inside a window.
    whose tip moved since its park carries bytes no review read: it is ejected
    for `moved`, so its builder takes it back through review. Any other ticket
    that fails is left out, untouched, and reported with what moved. Then board
-   the park branches, in name order, after every ticket, recording each tip
-   `git ls-remote` shows. A park branch carries no review, no hold and no park
+   every park branch step 3 read as `open`, in the order it listed them, after
+   every ticket, recording the `commit` it printed for each. A park branch carries no review, no hold and no park
    comment, so boarding checks nothing else about it.
 
 ### The batch
@@ -298,11 +309,7 @@ land inside a window.
    never pushed, where `<stamp>` is the departure as `YYYYMMDDTHHMMSSZ` (git
    refuses the colons of the RFC 3339 form). A `<repo>-train-*` worktree another
    train left is reported, never removed: the run behind it may still be live
-   (`worktree-isolation` → *Creating the worktree*). **Then give the clone the
-   history the merges need**: where `git rev-parse --is-shallow-repository`
-   prints `true`, as a cloud checkout often does, run
-   `git fetch --unshallow <remote>` before step 7. The worktree shares the
-   clone's objects, so one fetch serves every merge the train makes.
+   (`worktree-isolation` → *Creating the worktree*).
 7. **Merge each boarded branch, oldest first**, with `git merge --no-ff` and a
    message naming the ticket.
    [`skills/build/references/reconcile.md`](../build/references/reconcile.md)
@@ -316,16 +323,11 @@ land inside a window.
    before it, and the rest continue. There is no second attempt, because the
    two-conflict bound is the builder's. A merge the train resolved names the
    resolved files in its commit message, since no reviewer reads them. **Merge
-   the park branches last**, the same way: fetch each one and merge the commit
-   boarding read, by its sha, with a message naming the branch. **One whose commit the
-   integration branch already contains** (`git merge-base --is-ancestor <sha>
-   <remote>/<integration>`) landed on an earlier train that could not delete it:
-   it merges nothing, is not counted as landed, and step 12 deletes it, reported
-   `landed earlier`. One whose commit the candidate otherwise contains merges
-   nothing and counts as landed. One that will not resolve is
-   `git merge --abort` and left where it is, reported `merge` with the
-   conflicting files: there is nobody to eject it to. One whose commit no
-   longer fetches is left as `moved`. Where nothing boarded is left in the
+   the boarded park branches last**, the same way: merge the commit boarding
+   recorded, by its sha, with a message naming the branch. One whose commit the
+   candidate already contains merges nothing and counts as landed. One that
+   will not resolve is `git merge --abort` and left where it is, reported
+   `merge` with the conflicting files: there is nobody to eject it to. Where nothing boarded is left in the
    candidate, nothing is left to land: go to *Leaving*.
    **A merge git refuses for want of a merge base** (`refusing to merge
    unrelated histories`) is not a conflict, and ejects nothing: the clone is
@@ -462,23 +464,27 @@ land inside a window.
     landed branch completes once, as stage 6 says. **Read the hold before the
     Done write.** A ticket held after its push has still landed: post the link and
     `unpark` it, then leave its state and its hold for the operator who applied
-    it, and report it as landed while held. **Delete each landed park
-    branch**, and each step 7 found `landed earlier`, where `git ls-remote`
-    still shows the tip boarding read and that tip is in what the train pushed
-    (`git merge-base --is-ancestor <tip> <pushed commit>`), or, for one landed
-    earlier, in the integration branch: `git push <remote> --delete
-    refs/heads/park/<name>`. Where that push fails, delete the ref through the
+    it, and report it as landed while held. **Delete each park
+    branch this train landed, and each step 3 read as `landed`**, asking again
+    with one `--expect` per branch, naming the commit step 3 printed for it:
+
+    ```bash
+    node <plugin-root>/scripts/park-branches.js --repo <checkout> --remote <remote> --expect park/<name>=<commit> …
+    ```
+
+    `landed`: delete it, `git push <remote> --delete refs/heads/park/<name>`.
+    `moved`: it was pushed to since, keeps its name, and the next train lands
+    the rest. `open`: it never landed, and is left where it is. `gone`: there
+    is nothing to delete. Any other exit deletes nothing, and the report carries
+    its `case` or stderr. Where a delete push fails, delete the ref through the
     forge's API instead (on GitHub, `gh api -X DELETE
-    repos/<owner>/<repo>/git/refs/heads/park/<name>`): a cloud host's git proxy
-    has refused the delete push four times of four while passing an ordinary
-    push. Where both fail — on a cloud host both usually do, since the proxy or
+    repos/<owner>/<repo>/git/refs/heads/park/<name>`), because a cloud host's
+    git proxy can refuse the delete push while passing an ordinary one. Where both fail — on a cloud host both usually do, since the proxy or
     the auto-mode classifier refuses the push and `gh` may be absent — report
     them as one line, **`<N> landed park branches await operator cleanup`**,
     never one line per branch, so a report does not grow with every train that
-    meets the same refusal; the next train finds each `landed earlier` and tries
-    again. One pushed to since keeps
-    its name, and the next train lands the rest; one whose tip the push does
-    not contain never landed, and is left where it is.
+    meets the same refusal; the next train reads each as `landed` and tries
+    again.
 13. **Write what the train decided**, comment first every time. First read the
     latest `train:` line on the oldest ticket this train carried, before this
     train writes its own: the two-in-a-row rule below needs it.
