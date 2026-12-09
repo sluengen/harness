@@ -6634,6 +6634,17 @@ Held by the guard's own run and by direct review. The guard was RED at its own c
 
 **Version class.** The test is whether a call that used to complete now blocks, or the reverse. No command, argument or refusal reason changes: `scripts/landing-window.js` still refuses every `--run` but `train` and only its message text moved, and the new guard runs in this repo's own gate, which ships to no consumer. `origin/main` stands at `37.10.0` and the candidate carries `37.11.0` in all four homes for this cycle, which this review keeps.
 
+### #846: skill-creator is the authority on skill shape, and the first-pass skill audit is filed, as built
+
+`simple`. One path-scoped rule in the tree; the audit itself lives on the tracker.
+
+- `.claude/rules/skills.md` scopes to `skills/**` and carries one sentence: Anthropic's skill-creator guidance is the authority on a skill's shape, length and wording, and this repo adds no skill-shape rule of its own. The glob also matches `skills/design-system/assets/**`, where `design.md` and `design-system.md` load too; the pointer adds one sentence there. `tests/unit/test_seeded_assets_are_tracked.py` covers the file being tracked.
+- The first pass classified every claim in `build`, `promote`, `authoring`, `tracker` and `work-discovery` at `2b675b5` into *Restates*, *Enforceable* and *Judgment* (keep, trim, or move to references). Each list sits on its own follow-up, #851 to #855 in that order, each a sub-issue of umbrella #843 rather than of #846, which closes when it lands. Each follow-up's acceptance criteria require eval runs with and without every cut that its list's *Cuts that could change behaviour* section names, and the comparison is posted before review. `build` and `promote` have trigger evals only, so their follow-ups write the behaviour cases first. #852 (`promote`) is blocked by #847, which scripts a `promote` procedure, and #855 (`work-discovery`) is blocked by #854 (`tracker`), whose andon rules it defers to.
+
+Held by direct review (ADR 0019): the rule is prose, and the follow-ups were read back over the tracker's REST API, along with their sub-issue and blocked-by links. **Known limitation.** The build host could not write to the Projects board, so the five follow-ups have no board Status. The operator places them by hand: the builder's comment on #846 recommends Todo for #851 and #852 and Backlog for #853 to #855, under `queue.wip_limit`.
+
+**Version class.** The rule loads only in this repo's own sessions, and no command, argument or refusal reason changes. Minor is the floor, and the candidate already carries `37.11.0` against the released `37.10.0`, so the review raises nothing.
+
 ## Cross-references
 
 - `specs/harness-assumptions.md` — one row per hook, script, skill and agent: what it assumes the model cannot do, and the test that would retire it. Read at every model or host release.
