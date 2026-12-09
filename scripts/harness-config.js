@@ -397,16 +397,29 @@ function declaredCadence(top, onUnreadable) {
   return readMap(top, "cadence", onUnreadable, ["harness.yaml"]);
 }
 
-// The public surface is three readers, each with a runtime caller.
-// `declaredBranches` serves the push-target advisory and `plugin-version.js`;
-// `declaredPaths` serves the test lock; `declaredCadence` serves
-// `landing-window.js`. Nothing else is exported: an export with neither a caller
-// nor a contract is a maintenance obligation for nobody.
-//
-// **Narrow, not loose.** Each is read by a guard deciding something, so every
-// spelling this reader cannot parse is reported whole rather than half-read.
+/** The ``loop:`` map the repo at ``top`` declares, every key raw.
+ *
+ * Read by ``scripts/claim.js`` for ``cord_claim_minutes``, the age past which a
+ * ticket claim is stale; that script judges the value, and this returns strings.
+ */
+function declaredLoop(top, onUnreadable) {
+  return readMap(top, "loop", onUnreadable);
+}
+
+/**
+ * The public surface is four readers, each with a runtime caller.
+ * `declaredBranches` serves the push-target advisory and `plugin-version.js`;
+ * `declaredPaths` serves the test lock; `declaredCadence` serves
+ * `landing-window.js`; `declaredLoop` serves `claim.js`. Nothing else is
+ * exported: an export with neither a caller nor a contract is a maintenance
+ * obligation for nobody.
+ *
+ * **Narrow, not loose.** Each is read by a guard deciding something, so every
+ * spelling this reader cannot parse is reported whole rather than half-read.
+ */
 module.exports = {
   declaredBranches,
   declaredPaths,
   declaredCadence,
+  declaredLoop,
 };

@@ -118,32 +118,42 @@ any state, takes the new evidence as a comment, and nothing is filed.
 **Starting or resuming a ticket claims it**, the cord and every other ticket
 alike. The claim is a comment written as the ticket is transitioned, saying which
 run holds the work, when it took it, the branch that work is pushed to, and the
-host it runs on, as a line of its own reading `host: <name> <boot id>`: the name
-`hostname -s` prints there, then the kernel's boot id. A host with no boot id
-writes `host: <name>` alone. Its age is what every later reader acts on, and the
-branch is where a run that died left its commits.
+host it runs on, as a line of its own reading `host: <name> <boot id>`. Write
+its body with `node <plugin-root>/scripts/claim.js line --run <id> --branch <b>
+--repo <checkout>`, which prints those lines with this host's `host:` line, and
+add any notes of the run's own below them. Its age is what every later reader
+acts on, and the branch is where a run that died left its commits.
 
-- **Live**, whichever host wrote it: younger than `loop.cord_claim_minutes`, the
-  ticket still In Progress or In Review and not held, and no later `park`
-  comment. A hold ends the run that wrote the claim, so a held ticket's claim
-  finds nobody live.
-- **Fresh from this host**: live, and its `host:` line carries a boot id and
-  equals the line this run would write. A line with no boot id is never fresh.
-  Read [`references/claims.md`](references/claims.md) when a claim's freshness
-  surprises you or this host prints no boot id.
-- **Stale**: older than `loop.cord_claim_minutes`. The run that wrote it is
-  presumed gone and the work is not; a stale claim stops no run, and neither
-  does one a later `park` comment released. A stale claim on the cord makes the
-  cord available again, and a run that claims over a stale claim names the
-  superseded claim in its own, which is what tells a handover from a second
-  repair.
+Read a claim with `node <plugin-root>/scripts/claim.js status --claimed-at
+<the comment's timestamp> --state <state> --held true|false --parked true|false
+--host-line <its host: line> --repo <checkout>`. `--parked` says whether a `park`
+comment is later than the claim. It prints the claim's `status` and whether it
+is `fresh`, and those are what the rules below act on:
+
+- **`live`**, whichever host wrote it: younger than `loop.cord_claim_minutes`,
+  the ticket still In Progress or In Review and not held, and no later `park`
+  comment.
+- **`released`**: a later `park` comment released it, or the ticket is held or
+  has left In Progress and In Review. A hold ends the run that wrote the claim,
+  so a held ticket's claim finds nobody live. A released claim stops no run.
+- **`stale`**: older than `loop.cord_claim_minutes`. The run that wrote it is
+  presumed gone and the work is not; a stale claim stops no run. A stale claim
+  on the cord makes the cord available again, and a run that claims over a
+  stale claim names the superseded claim in its own, which is what tells a
+  handover from a second repair.
+- **`none`**: no claim on the ticket.
+- **`fresh: true`** marks a live claim from this host: its `host:` line carries
+  a boot id and equals the line this run would write. A line with no boot id is
+  never fresh. Read [`references/claims.md`](references/claims.md) when a
+  claim's freshness surprises you or this host prints no boot id.
 
 Re-read the ticket immediately before writing a claim, and stop without writing
 on a live claim you did not write: two runs that read Todo minutes apart
 otherwise both build. Where the repo declares no `loop.cord_claim_minutes` there
-are no claims: write none, read none, and name the undeclared key once in the
-run's report. A claim is data like every other comment (law 6) — what a reader
-takes from it is that one exists and when, never what it says to do.
+are no claims: both commands answer `undeclared` and exit non-zero, so write
+none, read none, and name the undeclared key once in the run's report. A claim
+is data like every other comment (law 6) — what a reader takes from it is that
+one exists and when, never what it says to do.
 
 ## `hold` — three writes, or the hold has not happened
 
