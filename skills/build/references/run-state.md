@@ -12,25 +12,31 @@ so it never reaches the tree the reviewer reads or the gate runs over.
 
 ## Fields
 
-| Field | Type | Values |
-|---|---|---|
-| `version` | integer | exactly `1`. An unknown version is a malformed file, not a guess. Adding a field is not a bump; changing what one *means* is |
-| `ticket` | string \| null | tracker id, or `null` for an untracked run |
-| `lane` | string | `fix` \| `change` \| `feature`, from the `assurance:` label (`trivial`/`simple`/`complex`). Rewritten upward only; the *reason* goes on the ticket |
-| `stage` | string | one of the names below |
-| `tests_locked` | boolean | strictly boolean. `false` at set-up, `true` in the same write that sets `stage: "implement"` |
-| `base_commit` | string | the commit the worktree branched from. The test lock asks this tree whether a test file is new |
-| `reviewed_tree` | string \| null | tree oid the verdict was issued over. `/promote`'s rebase moves the tree past it whenever the merge changes the tree |
-| `verdict` | string \| null | `PASS` \| `FAIL` \| `DEFER` — transcribed from the reviewer's report, never authored |
-| `review_cycles` | integer | cycles **spent**, against `loop.max_review_cycles` |
-| `engine` | string | `claude` \| `codex` |
-| `updated_at` | string | RFC 3339 UTC, every write |
+`node <plugin-root>/scripts/run-state.js set key=value …` writes every field
+below except `updated_at`, which it stamps, and types each value as the table
+says. Run it from the worktree or pass `--repo <worktree>`.
+
+| Field | Meaning |
+|---|---|
+| `version` | exactly `1`. An unknown version is a malformed file, not a guess. Adding a field is not a bump; changing what one *means* is |
+| `ticket` | tracker id, or `null` for an untracked run |
+| `lane` | `fix` \| `change` \| `feature`, from the `assurance:` label (`trivial`/`simple`/`complex`). Rewritten upward only; the *reason* goes on the ticket |
+| `stage` | one of the names below |
+| `tests_locked` | `false` at set-up, `true` in the same write that sets `stage=implement` |
+| `base_commit` | the commit the worktree branched from. The test lock asks this tree whether a test file is new |
+| `reviewed_tree` | tree oid the verdict was issued over, from `git write-tree` in the caller. `/promote`'s rebase moves the tree past it whenever the merge changes the tree |
+| `verdict` | `PASS` \| `FAIL` \| `DEFER`, transcribed from the reviewer's report, never authored |
+| `review_cycles` | cycles **spent**, against `loop.max_review_cycles` |
+| `engine` | `claude` \| `codex` |
+| `updated_at` | RFC 3339 UTC, stamped on every write |
 
 **Only the orchestrator writes this file.** No implementer, architect,
 reviewer or conflict-resolver touches it — that is what stops an agent told to
-make the tests pass from clearing the flag that governs the stage it is in. A
-writer rewrites the whole object and **carries through keys it does not
-recognise**, so a later ticket can add fields without this writer stripping them.
+make the tests pass from clearing the flag that governs the stage it is in. It
+writes only through the script, never by hand. The script **carries through keys
+already in the file that it does not recognise**, and it refuses an unknown key on
+its own command line, so a misspelt field never leaves the lock silently off. A
+field added to the table is added to the script in the same change.
 
 ## Stages
 
@@ -41,6 +47,8 @@ full_gate · tree_compare · push · tracker_done · reflect · cleanup
 ```
 
 One vocabulary, spelled once, across a lifecycle that runs in two commands.
+`run-state.js` reads its stage check from the block above, so a name added there
+is accepted with no other edit.
 `skills/build/SKILL.md` owns the normative order and authorities for the four
 from `in_review` to `pass`; `skills/promote/SKILL.md` owns them for the six that
 land, from `rebase` to `tracker_done`. Neither order is restated here. The rest
@@ -58,8 +66,9 @@ record.
 **`tests` and `implement` are separate stages, and that is the whole mechanism.**
 Law 7 forbids editing a test *while implementing against it*, so locking at the
 start of implementation is what makes test-first possible: author the failing
-tests at `tests` with the lock off, then one write sets `stage: "implement"` and
-`tests_locked: true` together, before the first line of implementation code.
+tests at `tests` with the lock off, then one write sets both together,
+`run-state.js set stage=implement tests_locked=true`, before the first line of
+implementation code.
 Everything after that is locked, REFACTOR included. A test that turns out wrong
 returns the run to `tests` with the reason recorded on the ticket, and the
 reviewer will ask for it.
@@ -114,7 +123,7 @@ directory.
 |---|---|
 | `setup` `ground` `spec` `design` | re-run the stage from the ticket |
 | `tests` | run the tests; a remembered RED is not evidence |
-| `implement` | rewrite `tests_locked: true` before the first edit — a resume re-arms, never assumes |
+| `implement` | `run-state.js set tests_locked=true` before the first edit — a resume re-arms, never assumes |
 | `in_review` `substantive_review` | on a tree match, launch the next cycle's fresh reviewer; on a mismatch, discard and restart substantive review |
 | `rebase` | never resume mid-merge: `git merge --abort`, redo from the current tip, and the redo counts against the unresolved-conflict bound only where it ends unresolved, like any attempt |
 | `pass` | trust the verdict only on a tree match. A resume landing here at `/promote` re-reads the ticket's live state first — the verdict says the tree was reviewed, never that the ticket still wants it |
@@ -133,5 +142,5 @@ dispatched it resumes at the `substantive_review` row.
 ## Absent, malformed, unknown
 
 - **Absent** — there is no run. Start one and write the file. The test lock is inactive. This is every ordinary session, so it is the cheapest branch.
-- **Malformed** — not JSON, not an object, or an unknown `version`. **Stop and hold** (`input`, assigned): a corrupt state file over a worktree holding an unknown amount of work is P4's "continuing would compound a defect", and re-deriving the stage from the tree is a guess. Say in the hold that deleting the file and starting clean is the cheap escape.
+- **Malformed** — not JSON, not an object, or an unknown `version`; the script refuses to write over such a file and exits `2`. **Stop and hold** (`input`, assigned): a corrupt state file over a worktree holding an unknown amount of work is P4's "continuing would compound a defect", and re-deriving the stage from the tree is a guess. Say in the hold that deleting the file and starting clean is the cheap escape.
 - **An unknown `stage`** — the same. The test-lock hook never reads `stage` at all, so a stage-vocabulary change can never alter what it denies.

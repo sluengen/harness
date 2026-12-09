@@ -427,7 +427,7 @@ function failOpen(reason, err) {
   process.stderr.write(`${TAG} fail-open: ${reason}: ${cause.replace(/\s+/g, " ").slice(0, 200)}\n`);
 }
 
-module.exports = { declaration, governs };
+module.exports = { declaration, governs, SUPPORTED_VERSION };
 
 if (require.main === module) {
   try { main(); } catch (err) {
