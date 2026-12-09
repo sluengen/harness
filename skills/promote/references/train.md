@@ -132,8 +132,9 @@ directly, because a pull request a human merges cannot land inside a window.
    gate this train has run, with its start, end, carried set and whether it was
    green, red or killed; and the `train:` lines on the oldest ticket this train
    carried, the lines step 13 reads first, each with its departure and its first
-   gate's start, end and carried set, or none where no gate ran: `previous` from
-   step 13's `train-record.js read` is that line in this shape. The script
+   gate's start, end and carried set, or none where no gate ran: pass `previous`
+   from step 13's `train-record.js read` as that line, with the oldest ticket's
+   id added as its `ticket`. The script
    chooses the **comparable gate**, the latest gate the train knows that carried
    nothing this candidate lacks, and its header gives the rules. Read the JSON
    line and the exit code; never choose or compare gates in prose. Exit 1
@@ -284,7 +285,12 @@ directly, because a pull request a human merges cannot land inside a window.
     ```
 
     The script's header gives each decision's fields. `read` takes the ticket's
-    comments as the tracker returns them. Exit 2 from either refuses: write
+    whole thread as one JSON array of comments, each a body or an object
+    carrying `body`, or an array of such pages. On GitHub that is exactly what
+    `gh api --paginate --slurp repos/<owner>/<name>/issues/<n>/comments` writes;
+    on another backend, reduce the `tracker` reference's comment read to that
+    array, every page of it. Any other JSON refuses, because a thread `read`
+    cannot see reads as no earlier ejection. Exit 2 from either refuses: write
     nothing for that ticket, and report the `case` and `reason`. First run
     `read` over the oldest ticket this train carried, before this train writes
     its own record: its `previous` is the latest `train:` line, which the

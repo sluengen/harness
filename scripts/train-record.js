@@ -28,10 +28,16 @@
  * `comparable_seconds` may say what the fit compared. The record is a header
  * line, one `key: value` line per field, a list as `- item` lines beneath its
  * key, and the tail last inside a tilde fence longer than any tilde run in it.
+ * The tail is written with CRLF as LF and its trailing newlines dropped, so it
+ * reads back as that text, not byte for byte.
  * A caller may append its own prose after a blank line.
  *
  * `read` takes a JSON array of comment bodies, or of objects carrying `body`,
- * which is what the tracker returns; any other file is one record stream. It
+ * or an array of such arrays, one per page, which is what a paginated read
+ * slurped into one document returns. A file that starts with `[` or `{` and is
+ * not one of those refuses, because an envelope read as text holds no record
+ * and would answer that nothing was ejected before; any other file is one
+ * record stream. It
  * prints one JSON object on one line: `records`, each the decision `render`
  * took; `unreadable`, each header line that starts a record and breaks its
  * grammar; `previous`, the train record with the latest departure, or null;
@@ -306,20 +312,19 @@ function parseBody(body, comment, records, unreadable) {
   }
 }
 
+function body(entry, where) {
+  if (typeof entry === "string") return entry;
+  if (plain(entry) && typeof entry.body === "string") return entry.body;
+  throw new Invalid(`${where} must be a string or an object carrying a string body`);
+}
+
 function bodies(raw) {
-  let doc;
-  try {
-    doc = JSON.parse(raw);
-  } catch (err) {
-    void err;
-    return [raw];
-  }
-  if (!Array.isArray(doc)) return [raw];
-  return doc.map((entry, i) => {
-    if (typeof entry === "string") return entry;
-    if (plain(entry) && typeof entry.body === "string") return entry.body;
-    throw new Invalid(`comment ${i} must be a string or an object carrying a string body`);
-  });
+  if (!/^\s*[[{]/.test(raw)) return [raw];
+  const doc = JSON.parse(raw);
+  if (!Array.isArray(doc)) throw new Invalid("the comments must be a JSON array, or an array of pages, not an object");
+  return doc.flatMap((entry, i) =>
+    Array.isArray(entry) ? entry.map((item, j) => body(item, `comment ${j} of page ${i}`)) : [body(entry, `comment ${i}`)],
+  );
 }
 
 function read(raw, options) {
