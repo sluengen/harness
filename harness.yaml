@@ -12,8 +12,8 @@ tracker: github
 github:
   repo: sluengen/harness
   project: sluengen/2
-  # Cloud runs cannot place a ticket on this board: their proxy refuses GraphQL,
-  # and Projects v2 has no REST. A filing there hands its placement off to the
+  # external: cloud runs cannot place a ticket on this board, since their proxy
+  # refuses GraphQL and Projects v2 has no REST. A filing there hands its placement off to the
   # operator (`tracker` -> references/github.md). This line licenses nothing: a
   # run degrades only when its own board write comes back refused.
 stack:
