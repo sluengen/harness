@@ -1,4 +1,4 @@
-"""Records each test's outcome by its exact pytest node id, for `mutate.py` (#360).
+"""Records each test's outcome by its exact pytest node id, for `mutate.py`.
 
 Loaded into the *child* interpreter with ``-p _mutate_outcomes``, and writes one
 JSON file at the path named by ``MUTATE_OUTCOME_PATH``.
@@ -8,8 +8,9 @@ equality on node ids, so a node id that was *reconstructed* rather than
 *observed* would put the reconstruction inside the predicate. ``--junitxml``
 offers ``classname`` + ``name``, from which a node id has to be rebuilt — lossy
 for tests in classes and for parametrized ids — and rebuilding-instead-of-reading
-is exactly the step that lied in #207. ``report.nodeid`` is pytest's own answer.
-Parsing ``N passed`` *is* #207.
+is exactly how a harness reports a kill that never happened. ``report.nodeid`` is
+pytest's own answer. Parsing ``N passed`` is that defect in its plainest form: an
+aggregate count cannot say which tests failed.
 
 Deliberately imports nothing from :mod:`mutate`: only ``scripts/`` is on the
 child's ``PYTHONPATH``, and a shared import would work in this repo while

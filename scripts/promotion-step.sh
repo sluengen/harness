@@ -15,13 +15,11 @@
 # change here therefore reaches the next nightly as soon as it lands on `dev`,
 # rather than waiting to be promoted the rest of the way.
 #
-# ADR 0015 retires the `harness promote` verb, not the promotion; ADR 0003 as
-# amended (ADR 0017 D6) retires this repo's `staging` role, so the hop is
-# `dev -> main` — recorded as this repo's topology in specs/infrastructure.md.
-# ADR 0003's 2026-08-19 amendment changes *how* that hop lands: `main` is
-# protected and requires a pull request, so `github-actions[bot]` cannot update
-# refs/heads/main at all (GH006) and this step never once succeeded by pushing.
-# It now opens — or reuses — a pull request whose head is `dev` itself and
+# This repo has no `staging` role, so the hop is `dev -> main` — recorded as
+# this repo's topology in specs/infrastructure.md. `main` is protected and
+# requires a pull request, so `github-actions[bot]` cannot update
+# refs/heads/main at all (GH006) and a push can never land the hop. The step
+# opens — or reuses — a pull request whose head is `dev` itself and
 # merges it through the API. Head-is-`dev` is load-bearing: that commit already
 # carries the green lint-and-test raised by the ordinary `push: dev` trigger, so
 # the required check is satisfied with no new run, no approval, and no new
@@ -92,8 +90,8 @@ if git merge-base --is-ancestor "$candidate" "refs/remotes/origin/$TARGET_BRANCH
   exit 0
 fi
 
-# The pre-condition that replaces the retired fast-forward check (ADR 0003 as
-# amended 2026-08-19). A pull request merge puts a commit on $TARGET_BRANCH that
+# The pre-condition that replaces the retired fast-forward check. A pull
+# request merge puts a commit on $TARGET_BRANCH that
 # $SOURCE_BRANCH does not contain, so ancestry can no longer be the invariant;
 # tree identity is. Relative to their merge base, $TARGET_BRANCH must contribute
 # no content — exactly the condition under which the merge is content-trivial,
