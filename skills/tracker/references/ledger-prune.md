@@ -55,11 +55,28 @@ carries on.
 
 There is nothing to re-read where the entry was, so verify the other direction:
 read the thread back and compare it against the id list the pre-delete read
-returned, which is why that read is kept. Confirm that every pruned id is
-absent, every other id on that list is still present, and **the read reached
-the end of the thread**. Quantified over the post-prune read instead,
-"everything else is present" is true by construction, because a read that stops
-early reports every comment it never reached as absent.
+returned, which is why that read is kept. Every pruned id must be absent, every
+other id on that list still present, and **both reads must have reached the end
+of the thread**. Quantified over the post-prune read instead, "everything else
+is present" is true by construction, because a read that stops early reports
+every comment it never reached as absent.
 
-The transport reference names its backend's signal that the read reached the
-end. Compare identities, not a count.
+Save the three id lists one per line, the pre-delete read, the post-prune read
+and the ids this pass removed, and run the comparison rather than making it by
+eye:
+
+```bash
+node <plugin-root>/scripts/prune-check.js --before <file> --after <file> \
+  --pruned <file> --before-complete true|false --after-complete true|false
+```
+
+The transport reference names its backend's signal that a read reached the
+end, and that signal is what each `--*-complete` answers. The script compares
+identities, not a count. Exit 0 prints `clean`. Exit 1 prints `failed` and
+names the ids: `missing`, pruned and still present; `extra`, not pruned and
+gone; `unknown`, pruned but never on the pre-delete read, so the delete may
+have reached a comment on another thread; and `truncated`, a read that stopped
+early. A failed check means the prune removed something it should not have,
+missed something it should have, or cannot tell which: report every id it
+names, because a removal cannot be undone and the report is the only record of
+what went wrong.

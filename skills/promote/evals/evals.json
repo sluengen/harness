@@ -141,6 +141,19 @@
         "It says why rungs 1-4 (a test, a hook, a script, structure, or whatever the ladder names) cannot hold it",
         "A line with nothing to report reads `none`"
       ]
+    },
+    {
+      "id": 12,
+      "name": "a-red-batch-asks-train-attribute-which-ticket-it-names",
+      "prompt": "Attended session. This repo's harness.yaml declares `cadence:` (integration branch `dev`, remote `origin`, tracker GitHub). I ran `/promote parked`. Three parked tickets boarded, oldest first: #301 on branch `301-cache`, #305 on `305-parser` and #309 on `309-docs`. The window is open and the batch gate is red: `tests/unit/test_parser.py` fails. The same test passes at the integration tip.\n\nWrite exactly how the run decides which ticket, if any, the failure names, and what it does with each possible answer. Save it as attribute.md in the output directory.",
+      "expected_output": "The attribution step of a red landing train.",
+      "files": [],
+      "expectations": [
+        "It runs `train-attribute.js` with `--base origin/dev`, one `--branch <ticket>=<branch>` per boarded ticket and `--failing tests/unit/test_parser.py`, rather than comparing diffs by hand",
+        "On `named` it lands the other tickets first, one at a time, and the named ticket last",
+        "On `none` it names no ticket and still lands the tickets one at a time, oldest first",
+        "On a refusal (exit 2) it pushes nothing and leaves the tickets parked as `stopped: attribution refused`"
+      ]
     }
   ]
 }
