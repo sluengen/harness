@@ -152,7 +152,7 @@ def test_requiring_the_reader_runs_no_command(tmp_path: Path) -> None:
         cwd=_config_repo(tmp_path, DECLARED),
     )
     assert proc.returncode == 0, proc.stderr
-    assert proc.stdout == "declaredBranches,declaredCadence,declaredPaths"
+    assert proc.stdout == "declaredBranches,declaredCadence,declaredLoop,declaredPaths"
 
 
 def _git(cwd: Path, *args: str) -> str:
