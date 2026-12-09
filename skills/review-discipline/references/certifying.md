@@ -30,7 +30,7 @@ The record states no bare count: a figure names the commit it was measured at,
 or a guard derives it, or the record restates the invariant the number was
 evidence for.
 
-What an entry carries and what it leaves out is `authoring` → *Feature spec*.
+What an entry carries and what it leaves out is `authoring` → `references/as-built.md`.
 
 **A known limitation that removes a capability the governing proposal or spec
 promised is owed work, not only a record.** Name each in the verdict as owing a

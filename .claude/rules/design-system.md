@@ -92,7 +92,7 @@ surface answers all of these:
 - [ ] Contrast meets the repo's stated standard; colour is never the only carrier of
       meaning.
 - [ ] It works one-handed on mobile rather than merely fitting.
-- [ ] Copy is clear, specific, and actionable (`authoring` → *Prose*).
+- [ ] Copy is clear, specific, and actionable (`authoring` → `references/prose.md`).
 
 ## Visual evidence, when the diff touches a user-facing surface
 

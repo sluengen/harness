@@ -1,6 +1,6 @@
 # Prose
 
-**Load this immediately before writing any substantial prose** — a spec, a design, a decision, a ticket body, a review report, a handoff, a commit body. It lives inside `authoring` rather than as a skill of its own because the same discipline governs every artefact this skill covers, and a second skill that has to be triggered separately fires only when somebody remembers it.
+Load this immediately before writing any substantial prose — a spec, a design, a decision, a ticket body, a review report, a handoff, a commit body.
 
 Eliminate predictable AI writing patterns from prose. Not code or structured data.
 
