@@ -20,7 +20,7 @@ hydration's assumptions confirms them.
 
 ## What you may read
 
-You read **what is**, never **what passed** (ADR 0022 point 3):
+You read **what is**, never **what passed**:
 
 - the repository's files, and what `harness.yaml` declares
 - the installed plugin's own files — its manifest version, `templates/`,
@@ -98,8 +98,8 @@ what a hydration writes and under which rule, then compare artefact by artefact.
   executable? Report what the declaration points at. Do not run it.
 - **Disowned plugin assets.** Does the repository still carry
   `scripts/gate-marker.js`, `scripts/harness-config.js` or `scripts/package.json`
-  from a hydration that predates ADR 0022 point 1? They are dead weight rather
-  than a broken gate, and naming them is how a repository learns it has a
+  from an older hydration? The plugin reads those from its own tree, so a copy
+  here is dead weight rather than a broken gate, and naming them is how a repository learns it has a
   transition to make. **Codex role files** are the same class: a `.toml` in
   the repository's `.codex/agents/` whose first line begins with
   `# Codex's native adapter for the role in` or with the legacy
