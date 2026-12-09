@@ -21,7 +21,7 @@ dead weight on every other task.
   design directory sits — is **standard library only**, and `mypy --strict` passes with
   no ignores.
 - The shipped JavaScript — the six hooks, `scripts/harness-config.js`,
-  `scripts/plugin-version.js`, `scripts/landing-window.js`, `scripts/comment-check.js` and `scripts/park-branches.js` — has **no dependencies at all**, not even dev ones. It runs from a plugin cache with no install
+  `scripts/plugin-version.js`, `scripts/landing-window.js`, `scripts/comment-check.js`, `scripts/park-branches.js` and `scripts/content-trivial.js` — has **no dependencies at all**, not even dev ones. It runs from a plugin cache with no install
   step, so a `require` of anything but a Node builtin or a sibling in the same shipped set
   is a runtime failure in a consumer's repo, not a build error here.
 - **Nothing here is materialized into a consumer repo *and kept refreshed*.** The line
