@@ -160,9 +160,12 @@ files that must be repo-owned:
 - the plugin's marketplace entry in `.claude/settings.json`, with auto-update on
 - the gate's ignore patterns in `.gitignore`
 
-**It writes no gate and nothing under `scripts/`.** The gate is the repository's
-own; where there is none, hydration says what it must do and leaves the writing
-to you.
+**It writes no gate.** The gate is the repository's own; where there is none,
+hydration says what it must do and leaves the writing to you. Under `scripts/`
+it writes one file, and only if you accept it: `scripts/comment-check.cjs`, a
+stamped copy of the plugin's comment check that your CI can run without the
+plugin installed. A later hydration refreshes that copy, and the audit reports
+one that has drifted from the plugin.
 
 Run it again after a plugin update — one command, no flag. It refreshes the
 plugin-marked spine block, leaves every repo-owned file alone,
