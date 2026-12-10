@@ -64,7 +64,7 @@ Behaviour where it is non-obvious or edge cases are easy to forget.
 
 ## Acceptance criteria
 
-Specific outcomes. For each, name what it protects and state the evidence selected from ADR 0019. Use RED then GREEN for executable behaviour and invariants; a runtime floor needs its declaration plus functional execution. Request direct review or representative use for prose, never a predicate or wording guard.
+Specific outcomes. For each, name what it protects and state the cheapest evidence that can fail for that reason. Use RED then GREEN for executable behaviour and invariants; a runtime floor needs its declaration plus functional execution. Request direct review or representative use for prose, never a predicate or wording guard.
 - AC-1: {…}
 - AC-2: {…}
 

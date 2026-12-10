@@ -1,6 +1,6 @@
 # Prose
 
-**Load this immediately before writing any substantial prose** — a spec, a design, a decision, a ticket body, a review report, a handoff, a commit body. It was `writing-quality`, a skill of its own, until #547 folded it into `authoring`: the same discipline governs every artefact this skill covers, and a second skill that had to be triggered separately fired only when somebody remembered it.
+Load this immediately before writing any substantial prose — a spec, a design, a decision, a ticket body, a review report, a handoff, a commit body.
 
 Eliminate predictable AI writing patterns from prose. Not code or structured data.
 
@@ -38,7 +38,8 @@ really, just, literally, genuinely, honestly, simply, actually, deeply, truly, f
 - Vary sentence and paragraph length. Two items often beat a forced three.
 - No weak starters. Restructure sentences leaning on What/When/Which/How as a crutch; lead with subject or verb.
 - Minimise em-dashes; a comma or period usually serves.
-- **Anchor a citation on an identifier, never a line number.** A function name, a section heading, a symbol, or a string a reader can `git grep` survives editing; a line number is true only until an earlier hunk shifts the file, so a citation written that way can go stale inside the commit that writes it — and the sentence that is now wrong is one nobody edited. #660 corrected three such citations in a single build and #568 one before it. Where the position is genuinely useful, lead with the identifier and put the line beside it, so the reader has something to search when the number has moved.
+- **A shipped document says what is true and why it holds, in the present tense.** How it came to be belongs in the commit body, the decision record or the as-built record, so a skill, reference, template or the spine carries no ticket number, decision-record citation or incident story. The test: if the history had been different but the rule the same, would this sentence change? If so, it is diary. State the reason the rule holds in general terms instead; specs, proposals, decision records and as-built records are history by design and are exempt.
+- **Anchor a citation on an identifier, never a line number.** A function name, a section heading, a symbol, or a string a reader can `git grep` survives editing; a line number is true only until an earlier hunk shifts the file, so a citation written that way can go stale inside the commit that writes it — and the sentence that is now wrong is one nobody edited. Where the position is genuinely useful, lead with the identifier and put the line beside it, so the reader has something to search when the number has moved.
 - **A numeral beside an enumeration it could be derived from names that enumeration, or gives way to it.** "Four rules follow" above a list of four is a count and a list authored from separate sources, and the next edit moves one of them. Write "the rules below", or name what produces the figure. Where the number carries weight the list does not — a total spanning several documents — keep it and cite the enumeration it came from.
 
 ## When to apply

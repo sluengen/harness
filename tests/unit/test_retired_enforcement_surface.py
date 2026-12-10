@@ -53,7 +53,13 @@ HOOKS = REPO_ROOT / "hooks"
 #: `declaredCadence` serves `landing-window.js` (#756). Named rather than
 #: counted: a count tells a later reader nothing about which export it may rely
 #: on, and the name is the contract.
-EXPECTED_EXPORTS = {"declaredBranches", "declaredPaths", "declaredCadence"}
+EXPECTED_EXPORTS = {
+    "declaredBranches",
+    "declaredPaths",
+    "declaredCadence",
+    "declaredLoop",
+    "declaredTracker",
+}
 
 #: What "reads a verdict" looks like in source. These are the retired complex's
 #: own spellings — the marker directory it wrote, the helper that owned it, and

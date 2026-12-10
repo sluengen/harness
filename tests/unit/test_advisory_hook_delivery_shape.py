@@ -222,11 +222,21 @@ def _push_target_guard_case(tmp_path: Path, *, trip: bool) -> dict[str, object]:
     }
 
 
+def _comment_guard_case(tmp_path: Path, *, trip: bool) -> dict[str, object]:
+    """A new file with a comment trips; the same file without one does not."""
+    content = "const a = 1;\n// says what a is\n" if trip else "const a = 1;\n"
+    return {
+        "tool_name": "Write",
+        "tool_input": {"file_path": str(tmp_path / "new.js"), "content": content},
+    }
+
+
 #: ``(hook, case builder, the tag its advisory carries)``.
 ADVISORIES = [
     ("prompt-guard.js", _prompt_guard_case, "PROMPT-GUARD"),
     ("workflow-guard.js", _workflow_guard_case, "WORKFLOW-GUARD"),
     ("push-target-guard.js", _push_target_guard_case, "PUSH-TARGET-GUARD"),
+    ("comment-guard.js", _comment_guard_case, "COMMENT-GUARD"),
 ]
 
 

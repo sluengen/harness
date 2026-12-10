@@ -134,7 +134,7 @@ fi
 
 # --- node — the gate's own suite exercises the enforcement/advisory hooks
 # (.claude/hooks/*.js) under node, and verify.sh's preflight refuses to run
-# (exit 97) without it (#478): a gate that can't see node silently skips the
+# (exit 97) without it: a gate that can't see node silently skips the
 # hook tests rather than failing, so the preflight exists to catch that. ------
 if ! command -v node >/dev/null 2>&1; then
   echo "--- installing node ---"
@@ -148,8 +148,8 @@ fi
 
 # --- jq — the promotion guards evaluate scripts/promotion-step.sh's `--jq`
 # programs with a real engine, so jq is a gate dependency under the same rule
-# node is (#491: a binary belongs in the preflight exactly when a test resolves
-# it off PATH). verify.sh's preflight refuses to run (exit 97) without it. -----
+# node is (a binary belongs in the preflight exactly when a test resolves it
+# off PATH). verify.sh's preflight refuses to run (exit 97) without it. -----
 if ! command -v jq >/dev/null 2>&1; then
   echo "--- installing jq ---"
   install_jq || warn "automatic jq install failed — install manually: https://jqlang.github.io/jq/"

@@ -5,9 +5,7 @@ their one home — a mid-build take-in before a red-base repair uses the same ru
 branch as it will land; `/promote` rebases again *before* the gate it pushes on,
 so that gate covers the bytes that will actually land rather than a tree the
 base has already moved out from under — a fresh run, or the review stage's own where
-`skills/promote/SKILL.md` stage 2's conditions hold. The stage was called `reconcile`
-and sat between two review stages until #623; the delta review that placement
-required is gone, and the rules below did not depend on it.
+`skills/promote/SKILL.md` stage 2's conditions hold.
 
 **The stage is named `rebase` and the operation is a merge.** Fetch the
 integration branch and merge it into the candidate — never `git rebase`, which

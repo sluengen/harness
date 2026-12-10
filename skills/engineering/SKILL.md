@@ -34,7 +34,7 @@ Resolving the tension between principles is the work. When a change knowingly re
 
 ## Evidence before implementation
 
-ADR 0019 is the sole evidence matrix. Name what the change protects, then use its cheapest adequate evidence: executable behaviour and mechanically enforceable invariants begin RED and reach the smallest GREEN; a runtime floor needs its declaration plus functional execution on every supported environment. Review prose directly, and do not duplicate producer evidence in a consumer.
+Law 1 is the sole evidence matrix. Name what the change protects, then use its cheapest adequate evidence: executable behaviour and mechanically enforceable invariants begin RED and reach the smallest GREEN; a runtime floor needs its declaration plus functional execution on every supported environment. Review prose directly, and do not duplicate producer evidence in a consumer.
 
 ### Interrogate the criterion before you satisfy it
 
@@ -80,13 +80,10 @@ Read first. Touch only what the task requires. Defer everything else.
 
 A removal sweeps for its dependents: grep the removed name and update every handler, config key and document that pointed at it. The diff of a removal includes its dependents.
 
-A retired *claim* needs the same sweep and cannot use the same instrument. When a change makes a sentence false — an absolute like "this never pushes", a stated count, a described mechanism — there is no identifier to grep, so grep the retired phrase and the mechanism it described. Three things this needs which a name-sweep does not:
+A retired *claim* needs the same sweep and cannot use the same instrument. When a change makes a sentence false — an absolute like "this never pushes", a stated count, a described mechanism — there is no identifier to grep, so grep the retired phrase and the mechanism it described. Two things this needs which a name-sweep does not:
 
-- *A docstring is a home*, as are section comments, manifests, fixture names and specs. The homes that survive are the ones nobody thought to open.
 - *Derive the count; never remember it.* Report *n* homes because you just counted *n*. A recorded count is itself a claim, and a stale one hides the survivor.
 - *Enumerate before repairing.* Fixing the instances a reviewer showed you leaves the siblings that reviewer did not see, and the next cycle finds one. Sweep the branch, fix the set, put the grep and its hits on the ticket.
-
-Measured: three consecutive tickets spent most of their review budget on this class, and one found the same retired sentence in a third cycle, in a docstring the second cycle's repair had not reached.
 
 ## Structure
 
@@ -102,6 +99,7 @@ Declarative files default to 1.5× the hard limit, declared as a linter override
 - Maintain the declared layer separation: no business logic in transport, no transport concepts in services, no queries outside the data layer.
 - Extract on the third strike; twice is coincidence. A permission check or domain rule that must stay in sync extracts on the *second* copy. A comment admitting a unit "mirrors" a sibling is the third strike on its own.
 - Top-level units compose; they do not inline 500 lines of rendering.
+- A comment says what is true and why it holds, in the present tense; how the code came to be belongs in the commit body, the decision record or the as-built record. The test: if the history had been different but the rule the same, would this comment change? If so, it is diary. A comment keeps only a contract on a public interface, behaviour forced by something outside the repo, or licence text.
 
 Load [`references/untrusted-fetch.md`](references/untrusted-fetch.md) when fetching a URL derived from user input or page-declared content.
 
@@ -121,7 +119,7 @@ No completion claim without fresh evidence. Identify the command that proves the
 | Measurable criterion met | A test measuring the quantity and asserting the bound — a structural change that ought to reduce it is not proof that it did |
 | Ready for review | All of the above that apply at hand-off |
 
-A builder hands off on the targeted set because the reviewer's certifying gate runs over the same tree, and a builder's own run of that gate, change-aware or not, is one the ticket would pay for twice (#731) — except where the reviewer cannot run the gate, and the builder's run is then the only one. A failure in either that the diff does not explain is attributed before it is fixed: `worktree-isolation` → *A red base*.
+A builder hands off on the targeted set because the reviewer's certifying gate runs over the same tree, and a builder's own run of that gate, change-aware or not, is one the ticket would pay for twice — except where the reviewer cannot run the gate, and the builder's run is then the only one. A failure in either that the diff does not explain is attributed before it is fixed: `worktree-isolation` → *A red base*.
 
 **Reading the certifying gate.** The spine's *The two gates* defines it; four obligations follow for whoever runs it.
 
@@ -138,4 +136,4 @@ Whether a guard is evidence at all is four further rules, in [`references/specia
 
 **A guard is bounded by the change it guards.** State the guard-to-change ratio in the cost line (`templates/change.md` → *Cost*); above 3 : 1 the guard needs a recorded reason naming the user outcome it protects at this repo's stage. A second defence that shares an operand with the first is not a second defence, and an addition names what it retires — including the guard it has just made redundant (P0, P2).
 
-**A contract a consumer-owned file participates in ships with its migration.** Where a change moves a value, a variable's meaning, or a file's shape that a repo outside this one already carries — `harness.yaml`, the spine, a seeded rule — the change is not done until `/harness:hydrate`'s reconciliation carries the rewrite, and the evidence is a run against the **real** consumer files at the commit before their hand fix, never a scratch repo written to the new shape. A scratch repo is written by whoever is proving the point and agrees with them; the shapes that break are the ones nobody thought to write down. **The population this reaches is the repo-owned set and the generated regions inside it, and nothing else.** ADR 0022 point 1 stopped the plugin writing an executable it owns into a consumer, so there are no vendored plugin copies left to migrate; reconciliation is hydrate's permanent job, not a transition step, and this rule never licenses adding one.
+**A contract a consumer-owned file participates in ships with its migration.** Where a change moves a value, a variable's meaning, or a file's shape that a repo outside this one already carries — `harness.yaml`, the spine, a seeded rule — the change is not done until `/harness:hydrate`'s reconciliation carries the rewrite, and the evidence is a run against the **real** consumer files at the commit before their hand fix, never a scratch repo written to the new shape. A scratch repo is written by whoever is proving the point and agrees with them; the shapes that break are the ones nobody thought to write down. **The population this reaches is the repo-owned set and the generated regions inside it, plus the one stamped copy hydration refreshes, and nothing else.** The plugin's only executable inside a consumer's tree is the comment-check copy `/harness:hydrate` writes on request and rewrites from the plugin on every run, so it migrates itself and there are no other vendored plugin copies to migrate; reconciliation is hydrate's permanent job, not a transition step, and this rule never licenses adding one.

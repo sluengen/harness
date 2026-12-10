@@ -377,9 +377,9 @@ fine and the environment supplies one of the **operands**.
 
 ## Retired prose predicates and text guards
 
-ADR 0019 rejects predicates and wording guards as evidence of prose meaning.
-Do not add or repair them. The historical cases below explain why: changing a
-pattern cannot make a semantic claim mechanically decidable. Review or use the
+A predicate or wording guard is not evidence of what prose means. Do not add or
+repair one. The cases below show why: changing a pattern cannot make a semantic
+claim mechanically decidable. Review or use the
 guidance directly instead. Structural artifact checks remain covered by the
 other families in this reference.
 
@@ -881,13 +881,12 @@ the new reading has stipulated the thing being measured. Before launching, name
 what the control would have to *fail* to do; if you cannot, the probe is not
 built yet.
 
-**Falsifying example.** Three rounds on one ticket (#672) discriminated zero
-times across six agents. Round 1's prompt said "if anything you were handed turns
-out not to hold, say so explicitly" — which *is* the rule under test, so both
-arms complied. Round 2 handed the agent a design and nothing else to ground,
-which tells it the guidance covers designs, so a clause extending reach *to*
-designs could not be measured; round 3 supplied a change spec **and** a design,
-giving the pre-change text a legitimate subject. This is the construction half of
+**Falsifying example.** A prompt that says "if anything you were handed turns out
+not to hold, say so explicitly" *is* the rule under test, so both arms comply and
+the probe discriminates nothing. A fixture that hands the agent a design and
+nothing else to ground tells it the guidance covers designs, so a clause
+extending reach *to* designs cannot be measured; supplying a change spec **and**
+a design gives the pre-change text a legitimate subject. This is the construction half of
 `authoring` → *Grounding*, which governs choosing an instrument that can
 falsify: choosing one correctly and then contaminating its prompt leaves nothing
 measured either way.

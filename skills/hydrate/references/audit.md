@@ -20,7 +20,7 @@ hydration's assumptions confirms them.
 
 ## What you may read
 
-You read **what is**, never **what passed** (ADR 0022 point 3):
+You read **what is**, never **what passed**:
 
 - the repository's files, and what `harness.yaml` declares
 - the installed plugin's own files — its manifest version, `templates/`,
@@ -98,8 +98,8 @@ what a hydration writes and under which rule, then compare artefact by artefact.
   executable? Report what the declaration points at. Do not run it.
 - **Disowned plugin assets.** Does the repository still carry
   `scripts/gate-marker.js`, `scripts/harness-config.js` or `scripts/package.json`
-  from a hydration that predates ADR 0022 point 1? They are dead weight rather
-  than a broken gate, and naming them is how a repository learns it has a
+  from an older hydration? The plugin reads those from its own tree, so a copy
+  here is dead weight rather than a broken gate, and naming them is how a repository learns it has a
   transition to make. **Codex role files** are the same class: a `.toml` in
   the repository's `.codex/agents/` whose first line begins with
   `# Codex's native adapter for the role in` or with the legacy
@@ -112,6 +112,17 @@ what a hydration writes and under which rule, then compare artefact by artefact.
   repository's own: leave it out of the report. Check both markers, because a
   rule keyed only on the current spelling stops firing for every repository
   hydrated under the old one.
+- **The comment-check copy.** Where `scripts/comment-check.cjs` exists and its
+  second line is the stamp `hydrate` step 9 writes (`/** harness@<version>: a
+  copy of the plugin's scripts/comment-check.js`…), compare the file with that
+  line removed against the installed plugin's `scripts/comment-check.js`:
+  `sed 2d scripts/comment-check.cjs | cmp - <plugin-root>/scripts/comment-check.js`.
+  Different bytes are drift: report the version the stamp names, the version in
+  the plugin's manifest, and the first differing byte `cmp` prints, and say that
+  another `/harness:hydrate` refreshes the copy. Same bytes are no finding,
+  whatever version the stamp names. A file there without the stamp is the
+  repository's own, and no file means the operator declined the copy; neither
+  is drift, so leave both out of the report.
 - **Scaffold and plumbing.** The specs directories `paths:` declares, the
   gate-ignore patterns in `.gitignore`, and the plugin enablement and
   marketplace provenance in `.claude/settings.json`. The path-scoped rules and

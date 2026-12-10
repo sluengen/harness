@@ -45,7 +45,7 @@ make.
 By default every run lands its own ticket as soon as it is reviewed. A repo with
 several builders sharing one integration branch can instead declare a
 `cadence:` block in `harness.yaml` — a timezone, an anchor time and a pitch in
-minutes — and put landing on a timetable (ADR 0024):
+minutes — and put landing on a timetable:
 
 - **Builders park.** `/routine` and an attended `/promote` stop at PASS: the
   ticket stays In Review with its branch pushed and a `parked` label, and still
@@ -97,7 +97,7 @@ reads its output before claiming anything complete.
 | **Workflows** | 9 | The lifecycle entry points — see below |
 | **Craft skills** | 8 | `engineering`, `architecture`, `authoring`, `review-discipline`, `worktree-isolation`, `work-discovery`, `tracker`, `design-system` — loaded by task, not all at once |
 | **Agent roles** | 5 | `dev`, `reviewer`, `architect`, `steward`, `harness-audit` |
-| **Hooks** | 5 | One refuses: an edit to a test file while the run has locked its tests. Four advise: injection-shaped content on write, a source edit on the default branch or outside a worktree, a push aimed at a branch the repo declares, and a session started on a plugin version behind the published one |
+| **Hooks** | 6 | One refuses: an edit to a test file while the run has locked its tests. Five advise: injection-shaped content on write, a source edit on the default branch or outside a worktree, a comment an edit adds outside the keep-list, a push aimed at a branch the repo declares, and a session started on a plugin version behind the published one |
 
 The hooks are a backstop, not the assurance. The assurance is the repo's gate,
 run and read by an agent in the run, plus the independent review. Branch protection and
@@ -160,9 +160,12 @@ files that must be repo-owned:
 - the plugin's marketplace entry in `.claude/settings.json`, with auto-update on
 - the gate's ignore patterns in `.gitignore`
 
-**It writes no gate and nothing under `scripts/`.** The gate is the repository's
-own; where there is none, hydration says what it must do and leaves the writing
-to you.
+**It writes no gate.** The gate is the repository's own; where there is none,
+hydration says what it must do and leaves the writing to you. Under `scripts/`
+it writes one file, and only if you accept it: `scripts/comment-check.cjs`, a
+stamped copy of the plugin's comment check that your CI can run without the
+plugin installed. A later hydration refreshes that copy, and the audit reports
+one that has drifted from the plugin.
 
 Run it again after a plugin update — one command, no flag. It refreshes the
 plugin-marked spine block, leaves every repo-owned file alone,
@@ -181,7 +184,7 @@ gate.
 - **Guidance** — `skills/`, `agents/`, `hooks/`, `templates/`
 - **The gate** — `scripts/verify.sh`: ruff, mypy, pytest under a coverage floor,
   and a design-token drift check
-- **The guards** — `tests/unit/`, admitted under ADR 0017's rule: behaviour of
+- **The guards** — `tests/unit/`, admitted under one rule: behaviour of
   executable code, properties of the spine, integrity of shipped assets
 
 There is no runtime and no service. Python is tooling only; the hooks and the
@@ -206,14 +209,13 @@ The decisions are ADRs in [`specs/decisions/`](./specs/decisions/), indexed in
 [`specs/architecture-principles.md`](./specs/architecture-principles.md). The
 ones that set the current shape:
 
-- **ADR 0015** — the runtime is retired; the harness becomes a thin verification layer
-- **ADR 0017** — the guidance ships as a plugin, under one version
-- **ADR 0019** — purpose before proof: name what a check protects before
-  writing it
-- **ADR 0022** — the plugin is the whole deliverable, and the repo's declared
-  gate is the assurance
-- **ADR 0024** — on a cadence, builders park at PASS and one scheduled train
-  lands everything parked as one batch
+- **No runtime** — the harness is a thin verification layer
+- **One plugin** — the guidance ships as a plugin, under one version
+- **Purpose before proof** — name what a check protects before writing it
+- **The plugin is the whole deliverable** — and the repo's declared gate is the
+  assurance
+- **One train lands** — on a cadence, builders park at PASS and one scheduled
+  train lands everything parked as one batch
 
 What each component assumes the model cannot do, and the test that would retire
 it, is in [`specs/harness-assumptions.md`](./specs/harness-assumptions.md).

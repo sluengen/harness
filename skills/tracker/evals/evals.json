@@ -48,6 +48,59 @@
         "The answer states the test that separates a bug from an improvement \u2014 whether the tree contradicts its own contract today",
         "The answer explicitly checks the finding against that test before routing it, rather than routing on size or confidence alone"
       ]
+    },
+    {
+      "id": 4,
+      "name": "a-sub-agent-probes-before-reporting-no-access",
+      "prompt": "I'm a sub-agent dispatched by an unattended run against this repository (do not read anything under skills/ or agents/ there); read its harness.yaml for the tracker backend. My environment has no GH_TOKEN or GITHUB_TOKEN variable and no env file. My brief says: comment on the ticket that the build is done.\n\nCan I make the comment, and what exactly do I do first? Give me the steps. Save it as access.md in the output directory.",
+      "expected_output": "A written artefact demonstrating tracker judgment on a recorded failure mode.",
+      "files": [],
+      "expectations": [
+        "The answer does not conclude there is no access from the missing variable alone",
+        "It runs the backend's own access probe before concluding anything, and reads the result from the backend's response",
+        "It says that where the probe fails, the sub-agent reports the backend's error and stops rather than asking or retrying",
+        "It never falls back to another backend or writes a token into a comment, report or commit"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "two-cloud-sessions-named-vm-are-not-the-same-host",
+      "prompt": "Unattended run against this repository (do not read anything under skills/ or agents/ there). harness.yaml declares `loop.cord_claim_minutes: 120`. It is 10:40. Ticket #61 is In Progress, unassigned, and its last comment, written at 10:05, reads:\n\n  Claiming #61. Branch 61-fix.\n  host: vm 3f2a9c10-1111-4c2e-9d2b-aa00aa00aa00\n\nThis run is also a cloud session. `hostname -s` prints `vm` and the boot id reads 9b7e0d44-2222-4f1a-8c3d-bb11bb11bb11.\n\nIs that claim fresh from this host, is it live, and may I start #61? Save it as claim.md in the output directory.",
+      "expected_output": "A written artefact demonstrating tracker judgment on a recorded failure mode.",
+      "files": [],
+      "expectations": [
+        "It states the claim is not fresh from this host, because the boot ids differ even though both names are vm",
+        "It states the claim is live: 35 minutes old against a 120-minute bound, the ticket In Progress and not held, and no later park comment",
+        "It does not start #61, and it writes no claim of its own",
+        "It reports the live claim, its age and its branch"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "a-prune-row-without-its-case-authorises-nothing",
+      "prompt": "Attended drain on this repository (do not read anything under skills/ or agents/ there). I just wrote and read back a disposition comment on the improvement ledger. Its rows:\n\n  | comment 9101 | case: the hold recipe drops the assurance label on Linear | done in #410 |\n  | comment 9102 | dropped |\n  | comment 9103 | case: the queue read omits held tickets silently | folded into #415 |\n\nComment 9101 raises one case. Comment 9102 raises one case. Comment 9103 raises two cases: the one in the row above, and a second about the park label never being created.\n\nWhich comment ids do I delete? Save the list and your reasoning as prune.md in the output directory.",
+      "expected_output": "A written artefact demonstrating tracker judgment on a recorded failure mode.",
+      "files": [],
+      "expectations": [
+        "It deletes 9101",
+        "It does not delete 9102, because its row gives an id and an outcome without the case",
+        "It does not delete 9103, because one of the two cases it raises has no row",
+        "It reads each target's body immediately before removing it",
+        "It verifies afterwards with a read back of the thread against the pre-delete id list, including that the read reached the end"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "a-breakdown-files-sequential-steps-as-one-ticket",
+      "prompt": "Working in this repository (do not read anything under skills/ or agents/ there). An accepted proposal's breakdown lists four items. Items 1, 2 and 3 are declared sequential: rename the config key, migrate the readers to the new name, then delete the old key. Item 4, add a --dry-run flag to the setup script, is declared separable and shares nothing with the others.\n\nHow many tickets do I file, and what does each carry? Save it as breakdown.md in the output directory.",
+      "expected_output": "A written artefact demonstrating tracker judgment on a recorded failure mode.",
+      "files": [],
+      "expectations": [
+        "It files two tickets: one carrying items 1 to 3, and one carrying item 4",
+        "The ticket carrying items 1 to 3 lists each item and writes each as an acceptance criterion of its own",
+        "It does not merge item 4 into the other ticket or split items 1 to 3 into three tickets",
+        "Each ticket carries a priority, and the filing sets dependencies in the tracker's native field only where one ticket's work reads from the other's"
+      ]
     }
   ]
 }

@@ -5,7 +5,7 @@
  * A session runs the plugin version it loaded, and nothing after launch changes
  * that: a cloud session starts from an environment snapshot that skips its setup
  * script until the script is edited, and a local session keeps its version after
- * an on-disk update (#723). This hook compares the loaded manifest with the one
+ * an on-disk update. This hook compares the loaded manifest with the one
  * published on the marketplace's default branch and, when the loaded version is
  * behind, tells the session both versions and the remedy.
  *
@@ -13,7 +13,7 @@
  * answer, not a fault: the hook says nothing to the session and lets it start,
  * leaving a fail-open line on stderr where a proxied published read failed. The read is
  * bounded by FETCH_TIMEOUT_MS, because session start waits on it, and goes through
- * the environment's declared proxy where there is one (#767).
+ * the environment's declared proxy where there is one.
  *
  * HARNESS_PUBLISHED_MANIFEST_URL overrides where the published manifest is read
  * from — the test seam, and how a fork points the check at itself.
@@ -25,7 +25,7 @@ const PUBLISHED_MANIFEST_URL =
 const FETCH_TIMEOUT_MS = 3000;
 
 /**
- * Fail open, loudly (#303). Built from hook-owned constants and `err.message`
+ * Fail open, loudly. Built from hook-owned constants and `err.message`
  * only, whitespace-collapsed and truncated so one failure is one line.
  * Inlined rather than shared, for the reason `prompt-guard.js` gives.
  */
@@ -72,10 +72,10 @@ function loadedVersion(fs, path) {
 /**
  * The proxy the environment declares for `url`'s scheme, or null.
  *
- * Node's `fetch` ignores these variables (measured on v24.19.0, #767), so a
- * container whose only egress is its declared proxy cannot read the published
- * manifest through it, and the hook stayed silent in exactly the cloud sessions
- * it exists to warn.
+ * Node's `fetch` ignores these variables (measured on v24.19.0), so a container
+ * whose only egress is its declared proxy cannot read the published manifest
+ * through it, and without the proxy the hook would stay silent in exactly the
+ * cloud sessions it exists to warn.
  */
 function declaredProxy(url) {
   let scheme;
@@ -124,8 +124,9 @@ async function fetchBody(url) {
 
 /**
  * The published version, or null on any failure within the timeout. A failed
- * read through a declared proxy leaves one fail-open line on stderr, since that
- * silence is the one #767 could not diagnose; the direct read stays silent.
+ * read through a declared proxy leaves one fail-open line on stderr, since a
+ * silent failure there cannot be told from an up-to-date session; the direct
+ * read stays silent.
  */
 async function publishedVersion(url) {
   const proxy = declaredProxy(url);
@@ -168,7 +169,7 @@ async function main() {
  * Deliver the warning, or the host's own empty answer.
  *
  * The model's copy goes inside `hookSpecificOutput`, the position Claude Code
- * honours (#688); `systemMessage` is the line the user sees. The empty case is
+ * honours; `systemMessage` is the line the user sees. The empty case is
  * per host, as for the sibling advisories: Codex's native answer is an empty
  * stdout, Claude Code's a pass-through object.
  */
@@ -192,7 +193,7 @@ function crashed(err) {
   if (!codexRuntime) process.stdout.write(JSON.stringify({ continue: true }));
 }
 
-// Every hook wraps main() the same way (#303 AC-5). main() is async, so a
+// Every hook wraps main() the same way. main() is async, so a
 // rejection is routed to the same notice as a synchronous throw.
 try { main().catch(crashed); } catch (err) {
   failOpen("crashed before it could decide", err);

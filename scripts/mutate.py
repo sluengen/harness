@@ -1,37 +1,37 @@
 #!/usr/bin/env python3
-"""Mutation harness — the rules that keep a mutation table honest, made structural (#360).
+"""Mutation harness — the rules that keep a mutation table honest, made structural.
 
 A tick proves a new guard by mutating the guarded code and watching the guard
 die. The mutation **table** is genuinely bespoke: each entry is a specific edit
-to a specific line, and it stays outside this repo. Everything around it is not,
-and was rewritten from scratch every tick — backup and restore, the landing
-assert, the containment assert, the green-baseline precondition, the runner, the
-kill/survive determination, the report. That shared part is exactly where the
-bugs were, and they were bugs that lied *in the operator's favour*:
+to a specific line, and it stays outside this repo. Everything around it is
+not — backup and restore, the landing assert, the containment assert, the
+green-baseline precondition, the runner, the kill/survive determination, the
+report — and that shared part is where a hand-written harness goes wrong, in
+ways that lie *in the operator's favour*:
 
-* **#207** — an aggregate ``N passed`` assertion reported a kill that never
-  happened. One assert could fail two ways, so its message lied in one of them.
-* **#336** — four of twenty mutations were **no-ops that evaluated to the
-  original value**. ``OVERRIDES = {} or {...}`` returns the non-empty right
-  operand; breaking a memo's *read* key while leaving its *write* key intact
-  degrades to no caching rather than to a wrong cache; deleting one entry from a
-  four-entry table never exercises an "is it empty" floor; a comment edit changes
-  nothing at all. Each printed SURVIVED and each cost a re-derivation.
+* **The aggregate assertion** — an ``N passed`` assertion can report a kill that
+  never happened. One assert that can fail two ways has a message that lies in
+  one of them.
+* **The no-op** — a mutation can **evaluate to the original value**.
+  ``OVERRIDES = {} or {...}`` returns the non-empty right operand; breaking a
+  memo's *read* key while leaving its *write* key intact degrades to no caching
+  rather than to a wrong cache; deleting one entry from a four-entry table never
+  exercises an "is it empty" floor; a comment edit changes nothing at all. Each
+  prints SURVIVED and each costs a re-derivation.
 
-A mutation that breaks *collection* reddens hundreds of unrelated tests and gets
-recorded as a kill it never earned. #336 had one entry that looked exactly like
-that (a 0.25s "kill" against a 0.70s baseline) and only a manual re-run
-established it was genuine.
+A mutation that breaks *collection* reddens hundreds of unrelated tests and
+would be recorded as a kill it never earned. Timing cannot tell it from a
+genuine kill — a fast "kill" against a slower baseline can be either — so only
+the failure set decides.
 
-#360 called the no-op direction self-limiting, on the grounds that SURVIVED
-forces an investigation. That was a habit rather than a mechanism, and #209 is
-what it cost: mutating a gate stage from ``-m "not docker"`` to
-``tests/unit -m "not docker"`` is a real textual change that lands exactly once
-and passes every refusal above, but both spellings collected the identical 4,826
-tests. It reported SURVIVED. Worse, the same tick's adversarial review used a
-no-op mutation as its evidence for a real BLOCKING finding — the finding was
-right and its proof was invalid, independently. So #365 made the direction
-mechanical too (see *Proving a survivor was live*).
+Treating the no-op direction as self-limiting, on the grounds that SURVIVED
+forces an investigation, relies on a habit rather than a mechanism. Mutating a
+gate stage from ``-m "not docker"`` to ``tests/unit -m "not docker"`` is a real
+textual change that lands exactly once and passes every refusal above, yet when
+both spellings collect the identical tests it reports SURVIVED. A no-op
+mutation cited as evidence for a finding leaves that finding unproven even where
+it is right. So the direction is mechanical too (see *Proving a survivor was
+live*).
 
 One rule, both directions
 -------------------------
@@ -47,8 +47,8 @@ observed failure set to that prediction by **equality**:
 Set equality is deliberately the *whole* rule. Containment ("the predicted test
 is among the failures") cannot see over-kill. Containment plus a blast-radius
 ceiling (``len(observed) <= N``) would need a threshold, and a threshold is an
-unguarded degree of freedom — #336's false kill would have sat under any
-plausible one. There is deliberately **no** flag that rewrites ``kills`` from
+unguarded degree of freedom — a collection-breaker's false kill can sit under
+any plausible one. There is deliberately **no** flag that rewrites ``kills`` from
 ``observed``: that converts every mispredicted entry into a silent pass, which is
 the failure this module exists to remove.
 
@@ -58,12 +58,11 @@ What it refuses, and when
 Every refusal happens **before any file is written**, in this order, so a wrong
 tree is never mutated and a wrong table never costs a suite run:
 
-(The **gate lock** that stood here as refusal 0 was retired at #621 with the
-marker it read. It asked whether a fresh marker covered the tree — a verdict,
-which ADR 0022 point 3 forbids a plugin-shipped executable from reading. The
-claim it protected is unchanged and now rests where every other one does: the
-builder runs the declared gate and reads it. The green-baseline refusal below is
-untouched, and it is the one that catches a table run against a red suite.)
+(Whether the gate passed over the tree is not among them: that is a verdict,
+and a plugin-shipped executable reads what *is*, never what *passed*. That claim
+rests where every other one does — the builder runs the declared gate and reads
+it — and the green-baseline refusal below is the one that catches a table run
+against a red suite.)
 1. **Table** — ``id`` unique, ``kills`` non-empty, ``new != old`` (the one no-op
    catchable without running anything), sentinel declared.
 2. **Containment** — the sentinel file carries the sentinel text, and every
@@ -71,7 +70,7 @@ untouched, and it is the one that catches a table run against a red suite.)
    The realistic accident is a tick's table run against the primary checkout.
 3. **Landing** — ``old`` occurs **exactly once** in the target, counted on the
    pristine text. Zero and two are distinct messages, never one assert that can
-   fail two ways (#207). Checked for the whole table before the first write, so
+   fail two ways. Checked for the whole table before the first write, so
    entry 3's typo cannot leave entries 1 and 2 mutated.
 4. **Baseline** — the selection runs clean first. A pre-existing red can never be
    read as a kill, and a selection collecting nothing is refused rather than
@@ -126,10 +125,8 @@ write, held in memory and copied under the work dir; the path is printed so a
 hard kill is recoverable by hand. This module spawns no ``git`` of its own — no
 ``git checkout``, no ``git stash``. ``git checkout -- .`` is the revert that
 discards every other change under it, and ``tests/unit/test_mutate.py`` pins
-the one argv shape this module may build: its own interpreter. #621 retired the
-second — a read-only ``node`` query for the gate lock — with the marker it
-asked about, so the ``node`` exemption that query earned is gone too, and the
-guard is now the simpler claim that this module spawns nothing but Python.
+the one argv shape this module may build: its own interpreter. This module
+spawns nothing but Python.
 
 Every entry runs against the pristine tree (mutate → run → restore), so a table
 may carry two entries on one file without entry 2 matching against entry 1's
@@ -141,8 +138,8 @@ Observing outcomes
 Node ids come from pytest verbatim, via the one-file plugin
 :mod:`_mutate_outcomes`. Reconstructing a node id from ``--junitxml``'s
 ``classname`` is lossy for classes and parametrization, and reconstructing rather
-than observing is precisely the step that lied in #207. Parsing ``N passed`` *is*
-#207.
+than observing is precisely how a harness reports a kill that never happened.
+Parsing ``N passed`` *is* the aggregate-assertion defect.
 
 Usage
 -----
@@ -191,13 +188,12 @@ Stdlib only, like everything else under ``scripts/``. Three departures from the
 run's design, recorded so they are legible in the diff rather than in someone's
 reasoning:
 
-* The optional ``--json <path>`` report dump was **dropped**, on the stated
-  ground that nothing consumed it and the rendered report is the contract a tick
-  reads. #363 restored it, because that ground expired: an automated reader runs
-  this module as a subprocess and classifies each entry with no human in the
-  loop. It reads :func:`json_report`, never :func:`render` — deriving a verdict
-  from a human summary is the defect #207 *is*, and this module's own rule
-  against parsing ``N passed`` says so.
+* The optional ``--json <path>`` report dump is kept, though the design dropped
+  it: an automated reader runs this module as a subprocess and classifies each
+  entry with no human in the loop. It reads :func:`json_report`, never
+  :func:`render` — deriving a verdict from a human summary *is* the
+  aggregate-assertion defect, and this module's own rule against parsing
+  ``N passed`` says so.
 * ``Baseline`` carries only ``passed``, ``collected`` and ``duration_s``, not the
   design's ``failed``/``errored``. A baseline that is not green refuses, so its
   red set cannot reach any later stage — carrying it would be dead data that
@@ -209,12 +205,10 @@ reasoning:
 """
 
 # size: over the ceiling on documentation, not on logic — the code is well under
-# it, and the balance is the recorded rationale that IS this ticket's deliverable
-# (#360). A harness whose rules are structural rather than remembered has to
-# state, at each rule, the defect that rule exists to stop; deleting that to fit
-# the ceiling deletes the feature. #365 kept that balance: the liveness fork adds
-# one refusal, one outcome and one seam, and most of its lines are the four
-# defects it names. The extraction candidates are the two concrete sides of the
+# it, and the balance is the recorded rationale. A harness whose rules are
+# structural rather than remembered has to state, at each rule, the defect that
+# rule exists to stop; deleting that to fit the ceiling deletes the feature. The
+# extraction candidates are the two concrete sides of the
 # injected seams, `PytestRunner` and `PythonObserver` — they stay, together,
 # because a tick reads one file to learn the instrument and because the pair now
 # shares the `PYTHONPYCACHEPREFIX` decision, which is the thing most likely to be
@@ -281,12 +275,10 @@ Outcome = str
 #: The members of that vocabulary, in the order :func:`render` reads best.
 #: Load-bearing rather than a second list to keep in sync: :class:`EntryResult`
 #: refuses an outcome outside it, so a classifier that invents a sixth verdict
-#: raises on the first test that reaches the branch. That mattered when
-#: ``mypy``'s scope excluded ``scripts/`` and a ``Literal`` alias would have been
-#: an unenforced list; since #435 the gate type-checks this file, and the
-#: runtime refusal is kept because it is the stronger of the two. It is also
-#: what lets a doc guard *derive* what ``CONTRIBUTING.md`` must document, instead
-#: of hand-listing it and going stale the way #365 left it (#366).
+#: raises on the first test that reaches the branch. The gate also type-checks
+#: this file; the runtime refusal stays because it is the stronger of the two. It
+#: is also what lets a doc guard *derive* what ``CONTRIBUTING.md`` must document,
+#: instead of hand-listing it and going stale.
 OUTCOMES: tuple[Outcome, ...] = ("killed", "survived", "mispredicted", "errored", "inert")
 
 
@@ -306,11 +298,10 @@ class RefusalError(Exception):
 class RunnerUnavailableError(Exception):
     """An infrastructure precondition could not be met — never a red tree.
 
-    One occurrence since #621 retired the gate lock: the baseline run could not
-    complete. Distinct from ``RefusalError``, whose every reason is a fact about
-    the tree the operator must fix — an unrunnable pytest says nothing about the
-    tree at all, and reporting it as a refusal would send an operator to look at
-    their code.
+    One occurrence: the baseline run could not complete. Distinct from
+    ``RefusalError``, whose every reason is a fact about the tree the operator
+    must fix — an unrunnable pytest says nothing about the tree at all, and
+    reporting it as a refusal would send an operator to look at their code.
     """
 
 
@@ -324,8 +315,8 @@ class Mutation:
     new: str
     kills: frozenset[str]
     note: str = ""
-    #: argv **appended to this interpreter** — the behavioural observable (#365).
-    #: Empty means not declared, which is what every #360-era entry is.
+    #: argv **appended to this interpreter** — the behavioural observable.
+    #: Empty means not declared.
     observe: tuple[str, ...] = ()
 
 
@@ -412,12 +403,12 @@ class EntryResult:
     collected: int
     duration_s: float
     detail: str = ""
-    #: Populated only when the observable actually ran on both trees (#365).
+    #: Populated only when the observable actually ran on both trees.
     pristine_digest: str = ""
     mutated_digest: str = ""
 
     def __post_init__(self) -> None:
-        """The vocabulary is closed, and this is what closes it (#366).
+        """The vocabulary is closed, and this is what closes it.
 
         Constructed in exactly one place (:func:`_classify`), so the check costs
         nothing and cannot be routed around. Without it, ``OUTCOMES`` would be a
@@ -472,11 +463,10 @@ def load_table(path: Path) -> MutationTable:
                 "containment is what stops a table running against the wrong checkout",
             )
 
-    # The whole suite, because there is no longer a subset worth selecting. The
-    # default was `-m "unit or guard"` until #435 deleted the runtime the tier
-    # split existed to keep out of a fast loop; with the markers gone that
-    # selection deselects everything, which the zero-collected refusal below
-    # catches loudly — but a default that can only ever refuse is not a default.
+    # The whole suite, because there is no subset worth selecting: the suite
+    # carries no tier markers, so a marker selection deselects everything, which
+    # the zero-collected refusal below catches loudly — but a default that can
+    # only ever refuse is not a default.
     select = raw.get("select", [])
     if not isinstance(select, list) or not all(isinstance(item, str) for item in select):
         raise RefusalError("table", f"{path}: `select` must be a list of strings")
@@ -514,9 +504,9 @@ def _refuse_parallel_selection(path: Path, select: list[str]) -> None:
     the lie this module exists to remove, arriving from the runner instead of
     from the table.
 
-    Worth refusing rather than documenting: since #358 the gate's own pytest
-    stage runs ``-n auto``, so copying that flag into a table's ``select`` is
-    now the obvious thing to try. A refusal names the reason; a silent wrong
+    Worth refusing rather than documenting: the gate's own pytest stage runs
+    ``-n auto``, so copying that flag into a table's ``select`` is the obvious
+    thing to try. A refusal names the reason; a silent wrong
     answer costs a re-derivation.
     """
     flags = {"-n", "--numprocesses", "--dist"}
@@ -655,7 +645,8 @@ def _check_landing(table: MutationTable, tree: Path) -> dict[str, Path]:
     """Every entry's ``old`` occurs exactly once, on the pristine text.
 
     Returns the resolved target per entry id. Zero and two occurrences raise
-    separate messages: one assertion that can fail two ways is #207.
+    separate messages: one assertion that can fail two ways has a message that
+    lies in one of them.
     """
     targets: dict[str, Path] = {}
     for mutation in table.mutations:
@@ -730,7 +721,7 @@ def _check_observables(
     * **Nondeterministic** (a timestamp, a duration, an unsorted set) — the two
       pristine runs differ, so it would "differ" against any mutation too and
       would silently certify every entry as live. That is an unguarded degree of
-      freedom of exactly the kind #360 refused a blast-radius threshold for.
+      freedom of exactly the kind that rules out a blast-radius threshold.
     * **Already failing** on the pristine tree — a broken probe breaks
       identically on both trees, producing identical digests and reporting every
       mutation ``inert``: a wrong verdict that accuses the table, delivered with
@@ -902,7 +893,7 @@ def _classify_survivor(
 ) -> tuple[Outcome, str, str]:
     """Nothing died. Did anything *happen*?
 
-    Three answers, and the point of #365 is that they are three rather than one:
+    Three answers, and the point is that they are three rather than one:
     no observable was declared (``survived``, unproven — rendered as such), the
     observable moved (``survived``, and now genuinely evidence that the guard is
     weak), or it did not (``inert``, a table defect).
@@ -1007,7 +998,7 @@ def run_plan(
 def exit_code(report: Report) -> int:
     """0 only when every entry killed exactly what it predicted.
 
-    ``4`` dominates ``1`` (#365): an ``inert`` entry means the report cannot be
+    ``4`` dominates ``1``: an ``inert`` entry means the report cannot be
     read as evidence *at all*, which is a louder answer than "a guard is weak".
     An *unproven* survivor stays ``1`` — the report says so on its own line, and
     the entry did fail its prediction either way.
@@ -1074,9 +1065,9 @@ def _label(result: EntryResult) -> str:
     """The outcome column, with the qualifier that says what a survivor means.
 
     The word ``SURVIVED`` keeps its place — a reader skims the column — and the
-    qualifier sits immediately beside it, because the whole defect #365 fixes is
-    that ``SURVIVED`` alone was an unclassified result a reader could take for
-    whichever of two meanings suited them.
+    qualifier sits immediately beside it, because ``SURVIVED`` alone is an
+    unclassified result a reader can take for whichever of two meanings suits
+    them.
     """
     if result.outcome != "survived":
         return result.outcome.upper()
@@ -1105,19 +1096,19 @@ def _liveness_advisory(result: EntryResult) -> list[str]:
         ]
     return [
         f"unproven: entry `{result.mutation.id}` declares no `observe`, so nothing "
-        "shows this mutation was live — it may simply have changed nothing, as four "
-        "of #336's twenty entries did. This is not evidence that the guard is weak.",
+        "shows this mutation was live — it may simply have changed nothing. "
+        "This is not evidence that the guard is weak.",
         'add e.g. observe = ["-c", "import <module>; print(<what this edit should '
         'change>)"] to the entry, and re-run.',
     ]
 
 
 def json_report(report: Report) -> dict[str, object]:
-    """The same observations as :func:`render`, shaped for a machine reader (#363).
+    """The same observations as :func:`render`, shaped for a machine reader.
 
     An automated reader runs this module as a subprocess and has to classify
     each entry without a human in the loop. The alternative — parsing
-    :func:`render` — is textually the defect #207 *is*, so the producer grows a
+    :func:`render` — is textually the aggregate-assertion defect, so the producer grows a
     machine channel rather than the consumer growing a scraper.
 
     The **same** disclosure rule applies as to :func:`render`, and it binds
@@ -1337,7 +1328,7 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         dest="json_path",
         metavar="PATH",
-        help="also write the report as JSON for a machine consumer (#363)",
+        help="also write the report as JSON for a machine consumer",
     )
     args = parser.parse_args(argv)
 

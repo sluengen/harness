@@ -8,18 +8,8 @@ to skim the section.
 ## Watchlist trigger
 
 Fires when the files the change will touch intersect the repo's
-`architecture_watchlist.files`. Record exactly one of two outcomes:
-
-- a small behaviour-preserving seam extraction, with tests or a smoke check
-  proving behaviour is unchanged; or
-- an explicit deferral naming why extraction is deferred this time — no safe
-  seam in this diff, too risky without a redesign, blocked on a decision.
-
-Either outcome is valid; an unrecorded one is not. The mechanism — the
-intersection, the two outcomes, the no-op for a repo that has not opted in —
-belongs to `architecture`; this section is only where the result is written
-down. A repo with no `architecture_watchlist` has no trigger, so omit the
-section rather than writing "not applicable".
+`architecture_watchlist.files`. `templates/change.md` → *Watchlist trigger*
+says what to record, and `architecture` owns the mechanism.
 
 ## Lifecycle sweep
 

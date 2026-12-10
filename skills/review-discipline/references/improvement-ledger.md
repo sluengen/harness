@@ -1,10 +1,24 @@
 # The improvement ledger
 
-An improvement is proposed, never filed (`review-discipline` → *bugs are filed; improvements are proposed*). The **improvement ledger** is where an improvement lands so it outlives the work that raised it: one standing issue per repo, holding every entry as a comment. `tracker` → *`ledger`* owns how it is found, opened and migrated from the pre-#547 `proposals-ledger` label; this file owns what goes in it and which ledger receives it.
+An improvement is proposed, never filed (`review-discipline` → *bugs are filed; improvements are proposed*). The **improvement ledger** is where an improvement lands so it outlives the work that raised it: one standing issue per repo, holding every entry as a comment. `tracker` → *`ledger`* owns how it is found, opened and migrated from the legacy `proposals-ledger` label; this file owns what goes in it and which ledger receives it.
 
 **Entries accumulate as memory, not as promises.** Nothing in the ledger expires, nothing auto-drops, and no entry is owed a build; an entry is what the loop noticed, kept where the operator can find it. An entry leaves only at a drain, marked **done**, **folded** into a ticket, or **dropped** — dropped in writing, with its reason.
 
-**An entry carries three things.** The one-line **case**; a **provenance** link to the ticket or session that raised it; and the **suggested home** — the file or surface a fix would land in.
+**Record a lesson only if it passes the filter.** It will still hold in six months, and it would change what a future agent does. Hashes, versions and counts drift, so an entry leaves them out. A lesson that fails either test is not written down, here or anywhere else.
+
+**An entry carries three things.** The one-line **case**; a **provenance** link to the ticket or session that raised it; and the **suggested home** — the file or surface a fix would land in, and the rung of the fix-destination ladder below that it lands on.
+
+## The fix-destination ladder
+
+A correction names the first rung that can hold it. A lower rung holds without anyone remembering it, so prose is the last resort rather than the default.
+
+1. **Structure.** Change the code, interface or layout so the mistake cannot be written.
+2. **Static check.** A lint rule or type whose error names the fix.
+3. **Test.** One that fails on the mistake, proven red against a real past instance.
+4. **Script.** A deterministic helper the skill calls instead of describing the steps.
+5. **Prose.** A sentence in a skill or rule, for judgment only, stating the reason in the present tense. Choosing this rung carries one clause on why rungs 1–4 cannot hold it.
+
+In a consuming repo, rungs 1–3 land in that repo's own code under its own ticket. Every place that records a lesson, or turns one into work, names its rung from this list.
 
 ## Which ledger — the repo's own, or the guidance source's
 

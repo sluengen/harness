@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// size: kept whole on purpose (#828). Over the ceiling on documentation, not on
+// size: kept whole on purpose. Over the ceiling on documentation, not on
 // logic: about 330 of its lines are code. It does one job, a version raise across
 // the homes it identifies, and every function serves that one raise. It ships
 // from the plugin root and is run by path in a consumer's worktree, so a split
@@ -13,12 +13,10 @@
  * else — the `gitCommitSha` it records is never consulted for a plugin whose
  * manifest declares a version. So a cycle that ships content at the released
  * version does not under-report: it delivers nothing, and the consumer is told
- * it is already current. That happened on 2026-09-05 (`a609d5b`). #556 gave the
- * bump to the builder and enforced it with a 713-line guard; #588 deleted both,
- * on a plan to bump at the release hop that could not work — a commit written
- * with `GITHUB_TOKEN` raises no workflow run, so the bumped head would carry no
- * required check and the nightly would wedge permanently. The bump was left with
- * no owner. This is the owner.
+ * it is already current. This script is the raise's owner. The release hop
+ * cannot own it: a commit written with `GITHUB_TOKEN` raises no workflow run, so
+ * a head bumped there would carry no required check and the nightly would wedge
+ * permanently.
  *
  * `/build` step 7 runs it in the new worktree, **before the first edit of the
  * change it is about to build**. Three consequences, and each is why some other
@@ -28,23 +26,21 @@
  *     so law 3 covers it and no second commit follows the verdict. The gate's
  *     evidence is green over exactly the bytes it ran on, so a raise after it
  *     would invalidate the run that licenses the push (law 3). `/promote`
- *     re-runs it after its rebase and before its gate (#739), because a release
+ *     re-runs it after its rebase and before its gate, because a release
  *     between step 7 and the landing can leave the candidate at a released
  *     version; a raise there still precedes the gate that licenses the push.
  *   - It happens without anyone remembering, which is why it is not a sentence
  *     in a spine.
  *   - It *does the job* rather than detecting that nobody did it, which is why
- *     there is no gate stage asserting the version relation. That guard existed,
- *     ran 713 lines, skipped on every `push: dev` because a bare checkout could
- *     not resolve the ref it needed, and then failed the one promotion it did
- *     run on (#580, run 34046398127). A mechanism where a number would do (P0).
+ *     there is no gate stage asserting the version relation. Such a guard
+ *     needs the release ref, which a bare checkout cannot resolve, so on an
+ *     ordinary integration-branch push it skips rather than checks. Doing the
+ *     job needs no second mechanism to detect that it was not done (P0).
  *
  * **The level is minor, and this script never decides otherwise.** The
- * compatibility grammar carried a `patch` level — "wording only, no behaviour
- * change" — from before ADR 0015: with a runtime, a reworded skill body changed
- * nothing a consumer executed. The runtime is gone and the shipped product is
- * prose, so a reworded body *is* a behaviour change, and #590 retired the
- * level. A raise above the floor is a judgment about the whole diff,
+ * compatibility grammar has no `patch` level — "wording only, no behaviour
+ * change" — because the shipped product is prose, so a reworded skill body *is*
+ * a behaviour change. A raise above the floor is a judgment about the whole diff,
  * available only at review time
  * (`skills/review-discipline/references/certifying.md`), and is a hand edit to
  * the homes inside the candidate. A `--level` flag would invite a guess at step
@@ -103,15 +99,11 @@ const CLAUDE_MANIFEST = ".claude-plugin/plugin.json";
 //: The candidate homes, in the order a payload reports them. Each is a *candidate*
 //: — a file becomes a home only by naming the plugin the manifest above names.
 //:
-//: `CLAUDE.md` was a fifth candidate between #558 and #707: #558 made the host
-//: file the whole of the spine copied verbatim, marker included, rather than an
-//: `@AGENTS.md` pointer, and a raise that skipped the copy would have gone stale
-//: at the one line every raise touches. #705 retired the copy — the file is now
-//: `@AGENTS.md` plus the host deltas — so it carries no marker, can no longer
-//: identify as a home, and the candidate was configuration nothing read. Removing
-//: it changes no rule: membership is still earned by carrying the marker, so a
-//: repo that keeps a byte copy of its own simply has a file this script does not
-//: look at.
+//: `CLAUDE.md` is not a candidate: it is `@AGENTS.md` plus the host deltas, so it
+//: carries no marker and cannot identify as a home, and a candidate nothing can
+//: match is configuration nothing reads. Membership is earned by carrying the
+//: marker, so a repo that keeps a byte copy of its spine there simply has a file
+//: this script does not look at.
 const CANDIDATES = [
   { path: CLAUDE_MANIFEST, kind: "manifest" },
   { path: ".codex-plugin/plugin.json", kind: "manifest" },
@@ -136,8 +128,8 @@ const MANIFEST_SITE = /("version"\s*:\s*")([^"]*)(")/g;
 //: and its literal `harness` generalised to a capture. Structurally identical
 //: otherwise — line-anchored with indent and trailing-whitespace tolerance, and
 //: `\s` between the tokens — so no marker that guard can see is invisible to this
-//: writer (#484, #487: a parser must accept every legal spelling its subject
-//: already contains). Line anchoring is the counterfeited-delimiter remedy, and
+//: writer — a parser must accept every legal spelling its subject already
+//: contains. Line anchoring is the counterfeited-delimiter remedy, and
 //: the shape it defends against is a **whole marker quoted mid-sentence** —
 //: `tests/unit/test_spine_template_parity.py:121` carries one today, and a home is one
 //: sentence away from carrying one. Unanchored, that quotation is a second site
@@ -439,9 +431,8 @@ function run(options) {
   if (order < 0) {
     //: The version relation alone cannot tell these apart, and only one is a
     //: fault. A worktree cut from a base behind the commit that carried the bump
-    //: reads a higher release version over its own base — before #621 a lagging
-    //: green pointer was the usual way to end up there, and a stale local fetch
-    //: is the way that remains. That is a rebase. Content on the release branch
+    //: reads a higher release version over its own base — a stale local fetch is
+    //: the way to end up there. That is a rebase. Content on the release branch
     //: that the integration history does not contain is `promotion-step.sh`'s own
     //: divergence condition, and that is the fault. Ancestry is the discriminator.
     const stale =

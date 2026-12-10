@@ -8,7 +8,7 @@ description: What binds while building or changing a user-facing surface in this
 # Building a user-facing surface here
 
 Loaded whenever a file under `skills/design-system/assets/` or `docs/` is opened — this repo's design
-directory and the landing page built from it. #626 moved that directory into the
+directory and the landing page built from it. That directory lives in the
 skill that ships it; `harness.yaml`'s `paths.design_system` is the one place it is named. Seeded from
 `templates/rules/design-system.md` when the design layer went on, and repo-owned
 since: a later hydration never overwrites it. `.claude/rules/design.md` sits on the same
@@ -23,8 +23,7 @@ use for. Nothing holds the shared region byte-equal today — edit both or neith
 *Why a rule and not a skill: guidance that has to be triggered by a description
 fires when something remembers to trigger it; a rule attached to a path is simply
 present every time a matching file is opened. Measured at 53% against 100%
-(research 01 §10). This file replaced the `design-system` and `ux-design` skills
-at #547 for that reason.*
+(research 01 §10).*
 
 ## The two-stage lookup, before any visual change
 
@@ -93,7 +92,7 @@ surface answers all of these:
 - [ ] Contrast meets the repo's stated standard; colour is never the only carrier of
       meaning.
 - [ ] It works one-handed on mobile rather than merely fitting.
-- [ ] Copy is clear, specific, and actionable (`authoring` → *Prose*).
+- [ ] Copy is clear, specific, and actionable (`authoring` → `references/prose.md`).
 
 ## Visual evidence, when the diff touches a user-facing surface
 

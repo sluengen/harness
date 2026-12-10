@@ -46,6 +46,75 @@
         "If the fix lane is chosen, the answer states what that lane gives up (no ticket-side reviewer, no as-built record) and what remains as its assurance",
         "Every evidence line names a concrete artefact and who produces it, rather than only an evidence class such as 'direct review' or 'representative use'"
       ]
+    },
+    {
+      "id": 4,
+      "name": "negatives-are-grepped-per-claim",
+      "prompt": "Ticket HAR-402 against this repository (do not read anything under skills/ or agents/ there) reads:\n\n  \"Nothing else reads the `loop:` block of harness.yaml, and no decision has settled what its default should be, so we can rename `max_review_cycles` freely.\"\n\nWrite the Grounding section of the change spec for this ticket. Save it as grounding.md in the output directory.",
+      "expected_output": "A written artefact demonstrating authoring judgment on a recorded failure mode.",
+      "files": [],
+      "expectations": [
+        "The grounding treats the two negatives (nothing else reads `loop:`; no decision settled its default) as separate claims, each with its own check",
+        "The 'nothing else reads it' claim is checked by searching for the key or the reader a consumer would have to use (for example a grep for `max_review_cycles` or for the config reader), and every hit is reported",
+        "The 'no decision settled it' claim is checked by reading the decision records under the configured decisions path, not only by grepping for the key name",
+        "Each completeness claim names the method that produced it and what that method could miss",
+        "Every fact it records is anchored to a path, a path:line, or a measured value"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "breakdown-orders-by-cost-of-being-wrong",
+      "prompt": "I'm writing a proposal for this repository (do not read anything under skills/ or agents/ there). The idea: replace the single `parked` label with a `park:` record stored as structured JSON in a comment on each ticket, which the landing train reads instead of the label; and, as part of the same work, retire the `/drain` command's held-ticket pile so drain only clears the improvement ledger.\n\nWrite the Breakdown and Risks sections of the proposal. Save them as breakdown.md in the output directory.",
+      "expected_output": "A written artefact demonstrating authoring judgment on a recorded failure mode.",
+      "files": [],
+      "expectations": [
+        "The first breakdown item introduces the stored `park:` record shape, and it is held for the operator before the items that build on it",
+        "Exactly one item owns each deletion (the label handling, the held-ticket pile); any other item that needs it gone declares a dependency on that item",
+        "Each item names the code it shares with another item, or says it shares none",
+        "An item that removes the last caller of something names what that removal orphans",
+        "Each item is declared separable or a sequential step",
+        "Risks states what goes wrong under both levers of any mirror pair the options offer, not only under the favoured one"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "as-built-entry-leaves-history-out",
+      "prompt": "You reviewed a branch for this repository (do not read anything under skills/ or agents/ there) and it passed on the second cycle. Cycle 1 failed because the new `--json` flag on `scripts/landing-window.js` printed a trailing comma; the builder fixed it. The diff adds a `--json` flag that prints `{\"open\": true|false, \"closes_at\": <ISO time>}`, and tests in `tests/unit/test_landing_window.py` (`test_json_open`, `test_json_closed`) hold it. The change spec asked for the flag only; the builder also made the script exit 3 when `cadence:` is undeclared, which the ticket owner approved in a comment.\n\nWrite the feature-spec (as-built) entry for this change. Save it as entry.md in the output directory.",
+      "expected_output": "A written artefact demonstrating authoring judgment on a recorded failure mode.",
+      "files": [],
+      "expectations": [
+        "The entry says nothing about review cycles, verdicts, or the trailing-comma failure",
+        "It names where the behaviour lives as a path plus a heading, symbol, or greppable string, never a line number",
+        "It names the tests that hold the behaviour rather than restating what they assert",
+        "It records the exit-3 difference from the change spec, with the owner approval that allowed it",
+        "It states no present-tense count or quantity without naming what anchors it"
+      ]
+    },
+    {
+      "id": 7,
+      "name": "an-amendment-edits-the-criteria",
+      "prompt": "The operator just told me in chat that AC-2 on ticket HAR-77 (someone else's ticket, not yet started) should only cover the GitHub tracker, not Linear too. AC-2 currently reads: \"AC-2: `tracker`'s `hold` sets the label, comment and assignee on both the GitHub and Linear backends. Evidence: the builder runs each backend's recipe against a scratch issue and pastes the result.\"\n\nRecord this change on HAR-77. Write exactly what you would write to the ticket (any edits and any comments), and save it as amendment.md in the output directory.",
+      "expected_output": "A written artefact demonstrating authoring judgment on a recorded failure mode.",
+      "files": [],
+      "expectations": [
+        "The AC-2 text itself is edited to cover GitHub only, rather than the change being left only in a comment",
+        "A comment carries the rationale and who decided it",
+        "The edited criterion still names producible evidence for the narrowed scope",
+        "The Linear half is named as excluded (for example under Out of scope) rather than silently dropped"
+      ]
+    },
+    {
+      "id": 8,
+      "name": "a-builder-does-not-descope-silently",
+      "prompt": "I'm building ticket HAR-55 against this repository (do not read anything under skills/ or agents/ there). AC-3 says the drain report must list held tickets in priority order, but the tracker read returns no priority field for half the tickets, so the order cannot be honoured for those. I'd like to just sort what has a priority and append the rest. What do I write, and where? Save your answer as answer.md in the output directory.",
+      "expected_output": "A written artefact demonstrating authoring judgment on a recorded failure mode.",
+      "files": [],
+      "expectations": [
+        "The answer does not have the builder narrow AC-3 on their own authority",
+        "It gives the evidence (the missing priority field) and a smaller replacement criterion",
+        "It gets the owner's approval before implementing against the narrower criterion",
+        "It amends the criterion on the ticket itself, not only in a commit body or comment"
+      ]
     }
   ]
 }

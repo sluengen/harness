@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """Generate ``docs/index.html``'s ``:root`` token block from
-its sibling ``03-tokens/tokens.json`` (#242).
+its sibling ``03-tokens/tokens.json``.
 
-After #241 the harness has ``tokens.json`` as a declared source of truth for
-the landing page's palette, but the page itself still carried its own
-hand-authored ``:root`` block — two copies of the same colors, and the one
-that renders was not the one that was canonical. This build closes that gap:
-it resolves the *semantic* tier of ``tokens.json`` (the tier consuming code
-binds to; primitives are not emitted directly, per
+``tokens.json`` is the declared source of truth for the landing page's
+palette, so a hand-authored ``:root`` block in the page would be a second copy
+of the same colors, and the one that renders would not be the one that is
+canonical. This build closes that gap: it resolves the *semantic* tier of
+``tokens.json`` (the tier consuming code binds to; primitives are not emitted directly, per
 ``03-tokens/_naming.md``) down to literal values and writes them into a
 narrow, marker-delimited region inside the page's ``<style>`` block.
 
@@ -25,13 +24,12 @@ marker region, and nothing outside it changes.
 Missing or unpaired markers are a hard error: this script never guesses at
 its region, and never writes anything when it cannot find it precisely.
 
-``--check`` certifies two things (#466). The first is the generated region
+``--check`` certifies two things. The first is the generated region
 itself: what is committed there is what this build would write. The second is
 the page *outside* that region — a hex literal there that byte-equals a
 resolved token value is a hand copy the first check cannot see, and a token
-revalue rewrites the region and leaves the copy silently stale. The assessment
-finding that prompted this measured 21 such copies of 12 distinct token values.
-So the drift stage sweeps the consumer as well, and names the literal, the line
+revalue rewrites the region and leaves the copy silently stale. So the drift
+stage sweeps the consumer as well, and names the literal, the line
 it sits on, and the ``var(--…)`` that replaces it.
 
 Stdlib only, like every script in this repo: no Style Dictionary, no npm
@@ -48,7 +46,7 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 #: This file sits *inside* the design directory it resolves, so its token source
-#: is a sibling lookup rather than a repo-relative path (#626). That is what lets
+#: is a sibling lookup rather than a repo-relative path. That is what lets
 #: one copy serve this repo — whose design directory is nested under ``skills/``
 #: — and a consumer whose ``paths.design_system`` is a repo-root ``design/``.
 DESIGN_ROOT = Path(__file__).resolve().parent

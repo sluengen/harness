@@ -30,14 +30,13 @@ The record states no bare count: a figure names the commit it was measured at,
 or a guard derives it, or the record restates the invariant the number was
 evidence for.
 
-What an entry carries and what it leaves out is `authoring` → *Feature spec*.
+What an entry carries and what it leaves out is `authoring` → `references/as-built.md`.
 
 **A known limitation that removes a capability the governing proposal or spec
 promised is owed work, not only a record.** Name each in the verdict as owing a
 child ticket, filed at PASS. Written only under *Known limitations*, it reads as
-accepted scope and no ticket carries the fix: measured in a consuming repo, a
-write class the proposal promised answered 409 on every approval, and only a
-close-out audit found it.
+accepted scope and no ticket carries the fix, so the missing capability surfaces
+only if a later audit happens to look for it.
 
 ## Sweep for twins
 

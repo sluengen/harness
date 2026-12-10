@@ -21,7 +21,7 @@ commands:
 branches:
   integration: {dev}
   release: {main}
-  # staging: only where something deploys to a staging environment (ADR 0003 as amended)
+  # staging: only where something deploys to a staging environment
 loop:
   max_review_cycles: 3
   cord_claim_minutes: 120   # a cord claim older than this is stale, and the cord is pickable again
@@ -37,7 +37,7 @@ queue:
   # Optional per-project override, one flat key per project:
   # projects.{project name}.wip_limit: 8
 # cadence:
-#   # Optional (ADR 0024): the landing train's timetable. A train departs at
+#   # Optional: the landing train's timetable. A train departs at
 #   # every fire, and its window runs to the next one. Declaring the block puts
 #   # the repo on the train, so only the train pushes the integration branch:
 #   # builders park at PASS, every other writer parks a `park/` branch;
