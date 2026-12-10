@@ -9,7 +9,9 @@ Measured here:
 
 * **Completeness.** A read standing at its limit is re-read once at twice the
   limit; still at the limit, the snapshot says ``complete: false`` and the cord
-  is ``incomplete``, never ``clear``.
+  is ``incomplete``, never ``clear``. The board read is sized from the
+  ``totalCount`` it reports, so a board long in Done history reads whole, and
+  only a board that returns fewer items than it counts reads incomplete.
 * **Unpriced.** The open bugs with no priority are the issue read's ids less
   the priced board rows' ids, so a closed issue left on the board does not hide
   an open bug that has no row.
@@ -78,7 +80,8 @@ if args[0] == "project":
     board = fixture["board"]
     if args[1] == "item-list":
         limit = int(args[args.index("--limit") + 1])
-        print(json.dumps({"items": board["items"][:limit], "totalCount": len(board["items"])}))
+        total = board.get("total", len(board["items"]))
+        print(json.dumps({"items": board["items"][:limit], "totalCount": total}))
     elif args[1] == "field-list":
         print(json.dumps({"fields": board["fields"], "totalCount": len(board["fields"])}))
     else:
@@ -265,13 +268,26 @@ def test_the_retry_at_twice_the_limit_can_complete_the_read(tmp_path: Path) -> N
     assert sorted(_rows(out)) == [1, 2, 3]
 
 
-def test_a_board_read_at_its_limit_is_incomplete_too(tmp_path: Path) -> None:
+def test_a_board_long_in_history_reads_whole_at_the_default_limit(tmp_path: Path) -> None:
+    issues = [_issue(n) for n in range(1000, 1020)]
+    history = [_item(n, "Done", "P3") for n in range(1, 240)]
+    board = _board(history + [_item(n, "Todo", "P2") for n in range(1000, 1020)])
+    code, out, err, _ = _read(tmp_path, {"issues": issues, "board": board})
+    assert code == 0, err
+    assert out["complete"] is True
+    assert out["reads"]["board"]["rows"] == 259
+    assert out["cord"] == {"status": "clear", "tickets": []}
+    assert {r["state"] for r in out["rows"]} == {"Todo"}
+
+
+def test_a_board_returning_fewer_items_than_it_counts_is_incomplete(tmp_path: Path) -> None:
     issues = [_issue(1)]
     board = _board([_item(n, "Done", "P3") for n in range(100, 110)] + [_item(1, "Todo", "P2")])
+    board["total"] = 400
     code, out, err, _ = _read(tmp_path, {"issues": issues, "board": board}, "--limit", "3")
     assert code == 0, err
     assert out["complete"] is False
-    assert out["reads"]["board"] == {"limit": 6, "rows": 6}
+    assert out["reads"]["board"]["rows"] == 11
     assert out["cord"]["status"] == "incomplete"
 
 
