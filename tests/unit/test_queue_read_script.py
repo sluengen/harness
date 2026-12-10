@@ -28,6 +28,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -196,7 +197,7 @@ def _read(
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     gh = bin_dir / "gh"
-    gh.write_text("#!" + (shutil.which("python3") or "/usr/bin/python3") + "\n" + FAKE_GH)
+    gh.write_text("#!" + sys.executable + "\n" + FAKE_GH)
     gh.chmod(0o755)
     (tmp_path / "fixture.json").write_text(json.dumps(fixture))
     log = tmp_path / "gh.log"
