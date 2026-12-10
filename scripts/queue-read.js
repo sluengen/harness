@@ -14,9 +14,16 @@
  * `gh project`, which is GraphQL. Any other tracker is refused, so no partial
  * snapshot stands in for one.
  *
- * Each list read is given `--limit` (default 100). A read whose rows reach the
+ * The issue read is given `--limit` (default 100). A read whose rows reach the
  * limit stopped rather than finished, so it is read once more at twice the
  * limit, and one still at the limit leaves `complete` false.
+ *
+ * The board holds every item ever added, Done history included, so its size
+ * says nothing about the queue's. Its read starts at `--limit` and, where the
+ * `totalCount` it reports is more than it returned, is read once more at that
+ * count or twice the limit, whichever is larger; it is complete when it holds
+ * as many items as it counts. A board that reports no count falls back to the
+ * issue read's rule.
  *
  * Prints one JSON object:
  *
@@ -136,10 +143,16 @@ function list(endpoint) {
   return { items: result.stdout.split("\n").filter((line) => line.trim()).map((line) => JSON.parse(line)) };
 }
 
-/** A limited read, retried once at twice the limit where it reached it. */
+/**
+ * A limited read, retried once where it stopped short: at the count it reports,
+ * or at twice the limit, whichever is larger. `complete` is whether it holds
+ * all it counts, or, with no count, whether it stopped under its limit.
+ */
 function limited(read, limit) {
+  const short = (answer) => (answer.total === null ? answer.rows.length >= answer.limit : answer.rows.length < answer.total);
   let answer = read(limit);
-  if (!answer.error && answer.rows.length >= limit) answer = read(limit * 2);
+  if (!answer.error && short(answer)) answer = read(Math.max(answer.total ?? 0, limit * 2));
+  if (!answer.error) answer.complete = !short(answer);
   return answer;
 }
 
@@ -153,13 +166,14 @@ function readIssues(where, limit) {
     rows.push(...batch);
     if (batch.length < size) break;
   }
-  return { rows: rows.slice(0, limit), limit };
+  return { rows: rows.slice(0, limit), limit, total: null };
 }
 
 function readBoard(where, limit) {
   const result = gh(["project", "item-list", where.board, "--owner", where.boardOwner, "--format", "json", "--limit", String(limit)]);
   if (!result.ok) return { error: result.error, limit };
-  return { rows: JSON.parse(result.stdout).items ?? [], limit };
+  const read = JSON.parse(result.stdout);
+  return { rows: read.items ?? [], limit, total: Number.isInteger(read.totalCount) ? read.totalCount : null };
 }
 
 function issueNumber(url) {
@@ -213,10 +227,14 @@ function readClaim(where, options, row, unreadable) {
 function snapshot(where, options) {
   const unreadable = [];
   const reads = { issues: null, board: null };
+  const completed = [];
 
   const issues = limited((limit) => readIssues(where, limit), options.limit);
   if (issues.error) unreadable.push({ read: "issues", error: issues.error });
-  else reads.issues = { limit: issues.limit, rows: issues.rows.length };
+  else {
+    reads.issues = { limit: issues.limit, rows: issues.rows.length };
+    completed.push(issues.complete);
+  }
 
   let fields = null;
   let board = null;
@@ -228,7 +246,10 @@ function snapshot(where, options) {
     if (board.error) {
       unreadable.push({ read: "board", error: board.error });
       board = null;
-    } else reads.board = { limit: board.limit, rows: board.rows.length };
+    } else {
+      reads.board = { limit: board.limit, rows: board.rows.length };
+      completed.push(board.complete);
+    }
   }
   const field = (name) => fields?.find((f) => String(f.name).toLowerCase() === name) ?? null;
   const statusField = field("status");
@@ -280,7 +301,7 @@ function snapshot(where, options) {
     };
   });
 
-  const complete = [reads.issues, reads.board].every((read) => read === null || read.rows < read.limit);
+  const complete = completed.every(Boolean);
   const claims = claimStatus(options, []);
   const declared = claims.code === 0;
   const withClaim = (row) => ({

@@ -11,7 +11,7 @@ This skill is the judgment an unattended run uses to choose its next ticket and 
 
 Work off the Build queue at the address `tracker` resolves from `harness.yaml`. Consider only Todo tickets: In Progress and In Review belong to another run unless its claim has aged out (*Stale runs*).
 
-**Read the queue with one command:** `node <plugin-root>/scripts/queue-read.js --repo <checkout>`. It prints the snapshot every step below reads: the open queue with each ticket's state, kind, priority, relations and parent, the cord, the unpriced bugs, the stateless and in-flight tickets with their claims, and every read it could not complete. It retries a read that stopped at its limit once at twice the limit. A tracker it does not read refuses with no snapshot; build the same snapshot from `tracker`'s reads then, with the fields the script's header lists, and rank it the same way. Re-run it after any write this tick makes to the queue.
+**Read the queue with one command:** `node <plugin-root>/scripts/queue-read.js --repo <checkout>`. It prints the snapshot every step below reads: the open queue with each ticket's state, kind, priority, relations and parent, the cord, the unpriced bugs, the stateless and in-flight tickets with their claims, and every read it could not complete. It retries an issue read that stopped at its limit once at twice the limit, and sizes the board read from the count the board reports, so Done history never fills the limit. A tracker it does not read refuses with no snapshot; build the same snapshot from `tracker`'s reads then, with the fields the script's header lists, and rank it the same way. Re-run it after any write this tick makes to the queue.
 
 ## Andon — an open P1 bug stops the line
 
@@ -19,7 +19,7 @@ Run this check **before ranking anything**. The snapshot's `cord` is the read `t
 
 While a cord is open it is the only ticket this skill may return, and the limit step does not run. The line being stopped is one question; whether this run repairs it is a second, and *A claimed cord* answers it.
 
-Where `cord.status` is `unreadable` or `incomplete`, stop the tick and name which it was, from `unreadable` (the read that failed and what it returned) or `reads` (the read that still stood at its limit after the retry): ranking cannot see a cord it could not read, so a run that degrades to ranking walks past an open P1 bug and says nothing.
+Where `cord.status` is `unreadable` or `incomplete`, stop the tick and name which it was, from `unreadable` (the read that failed and what it returned) or `reads` (the read that still stopped short after the retry): ranking cannot see a cord it could not read, so a run that degrades to ranking walks past an open P1 bug and says nothing.
 
 Name each open bug in `unpriced`, once, so the operator can price it; it stops nothing. Under a stopped line, *What a stopped tick outputs* governs instead, and nothing is named.
 
@@ -58,7 +58,7 @@ Run this after the andon check and before ranking, every tick: nothing else pull
 
 ## Stale runs — report a ticket in flight whose claim has aged out
 
-Run this beside step 1 of the limit. Name every unheld ticket in `in_flight` whose `claim.status` is `stale` or `none`: id, state, claim age, branch. An In Review one is a reviewed branch that only `/promote <ticket>` lands. The report carries this whatever else the tick does; under a stopped line, *What a stopped tick outputs* governs instead.
+Run this beside step 1 of the limit. Name every unheld ticket in `in_flight` whose `claim.status` is `stale` or `none`: id, state, claim age, branch. Where `claims` is `undeclared`, no claim exists to age out: name every unheld in-flight ticket with its id and state, and say the repo declares no claim bound. An In Review one is a reviewed branch that only `/promote <ticket>` lands. The report carries this whatever else the tick does; under a stopped line, *What a stopped tick outputs* governs instead.
 
 **Name, too, each ticket in `stateless`**, with its claim and branch where it has them: an unheld open ticket with no state on the board, which no state-scoped read will ever find.
 
