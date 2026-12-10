@@ -29,7 +29,7 @@ The lifecycle's first half, attended or unattended. Review standards and the cyc
    - If the work is unconfirmed or too big for one change, `/propose` it instead, removing the worktree first.
 6. Cut the branch (`worktree-isolation` → *Creating the worktree*). A ticket carrying an `ejected:` comment from the landing train loads [`references/ejected.md`](references/ejected.md) and checks its branch out instead. Push the branch at once and after every commit, because a commit that exists only in a local worktree dies with its container, and the claim names the branch a later run looks in.
 7. Run `node <plugin-root>/scripts/plugin-version.js --repo <worktree>` and read the JSON it prints. A non-zero exit stops the run, because content shipped at the released version reaches no consumer.
-8. Write `.harness/run.json`: fields, stages and resume rules in [`references/run-state.md`](references/run-state.md).
+8. Write `.harness/run.json` with `node <plugin-root>/scripts/run-state.js set key=value … --repo <worktree>`, never by hand: fields, stages and resume rules in [`references/run-state.md`](references/run-state.md). `reviewed_tree` comes from `git write-tree` in the caller.
 9. Resolve the review engine. Claude is the default; `--engine codex` loads [`references/codex-review.md`](references/codex-review.md).
 
 ## 2. Build

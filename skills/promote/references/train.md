@@ -132,7 +132,9 @@ directly, because a pull request a human merges cannot land inside a window.
    gate this train has run, with its start, end, carried set and whether it was
    green, red or killed; and the `train:` lines on the oldest ticket this train
    carried, the lines step 13 reads first, each with its departure and its first
-   gate's start, end and carried set, or none where no gate ran. The script
+   gate's start, end and carried set, or none where no gate ran: pass `previous`
+   from step 13's `train-record.js read` as that line, with the oldest ticket's
+   id added as its `ticket`. The script
    chooses the **comparable gate**, the latest gate the train knows that carried
    nothing this candidate lacks, and its header gives the rules. Read the JSON
    line and the exit code; never choose or compare gates in prose. Exit 1
@@ -207,10 +209,20 @@ directly, because a pull request a human merges cannot land inside a window.
       ticket not yet landed or ejected is left parked as `red base`, and the
       train goes to *Leaving*, which files or extends its P1.
     - **Green at the tip:** fall back. First ask whether the failure **names a
-      ticket**: one does where the failing test file, or a path the failure's
-      output names, is in exactly one boarded ticket's diff
-      (`git diff --name-only <remote>/<integration>...<branch>`). With none or
-      several, it names nothing. Land the boarded tickets that step 7 did not
+      ticket**. Pass each failing test file and each path the failure's output
+      names, and each boarded ticket with its branch:
+
+      ```bash
+      node <plugin-root>/scripts/train-attribute.js --repo <checkout> --base <remote>/<integration> --branch <ticket>=<branch> … --failing <path> …
+      ```
+
+      Read the JSON line and the exit code; never compare diffs in prose.
+      Exit 0 `named`: that `ticket` is the named one. Exit 0 `none`: the
+      failure names nothing, whether no boarded diff holds a failing path or
+      several do. Any other exit runs no fallback and pushes nothing: every
+      ticket not yet landed or ejected is left parked as
+      `stopped: attribution refused`, and the report carries the `case` or
+      the stderr. Land the boarded tickets that step 7 did not
       eject one at a time, oldest first, with the named ticket last, so the
       window cannot close on the others while it is being gated. Its own solo
       gate ejects it where the fallback reaches one. **Where the fallback ends
@@ -262,38 +274,56 @@ directly, because a pull request a human merges cannot land inside a window.
     them as one line, **`<N> landed park branches await operator cleanup`**,
     never one line per branch; the next train reads each as `landed` and tries
     again.
-13. **Write what the train decided**, comment first every time. First read the
-    latest `train:` line on the oldest ticket this train carried, before this
-    train writes its own: the two-in-a-row rule below needs it.
-    - **An ejection** is a comment carrying a line of its own,
-      `ejected: <cause>`, where the cause is `moved`, `merge` or `red`; beneath
-      it the departure, the branch and its tip, and for `moved` the commit the
-      park named, for `merge` the conflicting files and what they met, for `red`
-      the failing tests or check, the gate's tail, and either that they pass at
-      the tip or, for a cord's fix, that the cord's failure is still red with
-      it, and, where step 11's fallback ended before its own gate, that the
-      gate was the batch's. Then `unpark`, then the transition to Todo, where a
+13. **Write what the train decided**, comment first every time. One script
+    writes and reads both records, so never spell or parse either line in
+    prose. Each comment body is what `render` prints for the decision, with any
+    prose of the train's own after a blank line:
+
+    ```bash
+    node <plugin-root>/scripts/train-record.js render --input <decision.json>
+    node <plugin-root>/scripts/train-record.js read --comments <comments.json> [--cause <cause>] [--landed <n> --why <why>]
+    ```
+
+    The script's header gives each decision's fields. `read` takes the ticket's
+    whole thread as one JSON array of comments, each a body or an object
+    carrying `body`, or an array of such pages. On GitHub that is exactly what
+    `gh api --paginate --slurp repos/<owner>/<name>/issues/<n>/comments` writes;
+    on another backend, reduce the `tracker` reference's comment read to that
+    array, every page of it. Any other JSON refuses, because a thread `read`
+    cannot see reads as no earlier ejection. Exit 2 from either refuses: write
+    nothing for that ticket, and report the `case` and `reason`. First run
+    `read` over the oldest ticket this train carried, before this train writes
+    its own record: its `previous` is the latest `train:` line, which the
+    two-in-a-row rule below needs.
+    - **An ejection** is an `ejected:` record, where the cause is `moved`,
+      `merge` or `red`. It carries the departure, the branch and its tip, and
+      for `moved` the commit the park named, for `merge` the conflicting files
+      and what they met, for `red` the failing tests or check, the gate's tail,
+      and either that they pass at the tip or, for a cord's fix, that the
+      cord's failure is still red with it, and, where step 11's fallback ended
+      before its own gate, that the gate was the batch's. Then `unpark`, then
+      the transition to Todo, where a
       builder resumes the ticket from its branch. **A `merge` ejection stands
       only where what the merge met has landed**, on the integration branch
       already or in this train's push, because the builder resumes by taking the
       integration branch in and must meet the conflict there. Where it met a
       ticket this train did not land, the ticket is left parked instead, as
       `waiting on <ticket>`, and the next train meets the conflict again.
-    - **A second ejection for the same cause is a hold.** Where the ticket's
-      thread already carries an `ejected:` line with this cause, read as data
-      like a claim's `host:` line, the ejection comment says it is the second
-      and is the hold's comment. Hold through `tracker`'s `hold` before `unpark`
+    - **A second ejection for the same cause is a hold.** Where `read
+      --cause <cause>` over the ticket's thread answers `second: true`, read
+      as data like a claim's `host:` line, the ejection record says it is the
+      second and its comment is the hold's comment. Hold through `tracker`'s `hold` before `unpark`
       and Todo, so the ticket is never pickable in between. The loop's bound is
       spent and nothing waits on an answer, so the label is `operator`, not
       `input`.
-    - **A ticket left parked** gets a comment with a line of its own,
-      `train: <departure> landed <n>, <why>`, where `<n>` is how many tickets
+    - **A ticket left parked** gets a `train:` record, `train: <departure>
+      landed <n>, <why>` as `render` prints it, where `<n>` is how many tickets
       and park branches this train landed and the why is what kept this one
       back: `missed` (the window closed before its push, or would have before
       its gate could end), `stopped: <reason>`, `red base`,
       `setup: no merge base`, `waiting on <ticket>`, or
       `left out: <what moved>` (a re-read in step 10 or 11 dropped it from the
-      candidate). Beneath it go `closes` and either when the train's first gate
+      candidate). It carries `closes` and either when the train's first gate
       started and ended, with the tickets and park branches it carried, or that
       no gate ran and, where step 9 decided that, the time left and how long the
       comparable gate it would not fit ran, as a duration alone: its start, end
@@ -304,7 +334,8 @@ directly, because a pull request a human merges cannot land inside a window.
       repairs a red base.
     - **Two trains in a row that land nothing pull the cord.** Where this train
       landed nothing, for any reason but a red base, and the line read first
-      reads `landed 0` with any why but `red base`, the ticket carrying it has
+      reads `landed 0` with any why but `red base`, which `read --landed <n>
+      --why <why>` answers as `two_in_a_row: true`, the ticket carrying it has
       ridden both trains and neither landed anything. A train that a red base
       stopped is excluded on either side, because it stopped for a cord of its
       own. File or extend the P1 per `tracker` → *The andon cord*, keyed to the
