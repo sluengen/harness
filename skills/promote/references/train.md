@@ -211,7 +211,9 @@ directly, because a pull request a human merges cannot land inside a window.
       train goes to *Leaving*, which files or extends its P1.
     - **Green at the tip:** fall back. First ask whether the failure **names a
       ticket**. Pass each failing test file and each path the failure's output
-      names, and each boarded ticket with its branch:
+      names, repository-relative (the script takes an absolute path inside
+      the checkout as its repository-relative form and refuses one outside
+      it), and each ticket step 7 did not eject, with its branch:
 
       ```bash
       node <plugin-root>/scripts/train-attribute.js --repo <checkout> --base <remote>/<integration> --branch <ticket>=<branch> … --failing <path> …

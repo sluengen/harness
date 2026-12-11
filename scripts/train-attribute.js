@@ -15,10 +15,12 @@
  *
  * `--branch` and `--failing` repeat, and each is required at least once.
  * A failing path is repository-relative, as `git diff --name-only` prints it; a
- * leading `./` is dropped, and an absolute path or one that leaves the
- * repository is a usage error, since it could never match and would answer
- * `none` for the wrong reason. Mapping a failing test to its paths is the
- * caller's.
+ * leading `./` is dropped. An absolute path inside the checkout is taken as its
+ * repository-relative form, with symlinks resolved on both sides, so a gate
+ * that prints absolute paths still names a ticket. An absolute path outside the
+ * checkout, or a relative one that leaves it, is a usage error, since it could
+ * never match and would answer `none` for the wrong reason. Mapping a failing
+ * test to its paths is the caller's.
  *
  * A branch's diff is `git diff --name-only --no-renames` from its merge base
  * with the base to its tip, so what the base changed after the branch was cut
@@ -64,14 +66,38 @@ function git(cwd, args) {
 }
 
 function failingPath(value) {
-  if (path.posix.isAbsolute(value) || path.win32.isAbsolute(value)) {
-    throw new Usage(`--failing ${value}: give the path relative to the repository root`);
-  }
+  if (path.posix.isAbsolute(value) || path.win32.isAbsolute(value)) return { absolute: value };
+  return relativePath(value, value);
+}
+
+function relativePath(given, value) {
   const normal = path.posix.normalize(value);
   if (normal === "." || normal === ".." || normal.startsWith("../")) {
-    throw new Usage(`--failing ${value}: the path must name a file inside the repository`);
+    throw new Usage(`--failing ${given}: the path must name a file inside the repository`);
   }
   return normal;
+}
+
+/** ``target`` with symlinks resolved, through its longest existing ancestor. */
+function physical(target) {
+  let head = path.resolve(target);
+  const tail = [];
+  while (!fs.existsSync(head)) {
+    const parent = path.dirname(head);
+    if (parent === head) break;
+    tail.unshift(path.basename(head));
+    head = parent;
+  }
+  return path.join(fs.realpathSync(head), ...tail);
+}
+
+/** An absolute failing path as its path inside ``top``; usage where it is outside. */
+function insideCheckout(top, absolute) {
+  const rel = path.relative(physical(top), physical(absolute));
+  if (rel === "" || rel.startsWith("..") || path.isAbsolute(rel)) {
+    throw new Usage(`--failing ${absolute}: the path is outside the repository at ${top}`);
+  }
+  return relativePath(absolute, rel.split(path.sep).join("/"));
 }
 
 function ref(flag, value) {
@@ -100,10 +126,7 @@ function parse(argv) {
     if (flag === "--repo") options.repo = value;
     else if (flag === "--base") options.base = ref("--base", value);
     else if (flag === "--branch") boarded(options.branches, value);
-    else {
-      const normal = failingPath(value);
-      if (!options.failing.includes(normal)) options.failing.push(normal);
-    }
+    else options.failing.push(failingPath(value));
   }
   if (options.base === undefined) throw new Usage("--base is required");
   if (options.branches.size === 0) throw new Usage("at least one --branch <ticket>=<ref> is required");
@@ -153,6 +176,12 @@ function run(options) {
       reason: "the directory is not inside a git checkout, so there are no diffs to read",
     });
   }
+  const failing = [];
+  for (const given of options.failing) {
+    const normal = typeof given === "string" ? given : insideCheckout(top, given.absolute);
+    if (!failing.includes(normal)) failing.push(normal);
+  }
+  options = { ...options, failing };
   const base = commitOf(top, options.base);
   if (base === null) {
     return refusal({ case: "unresolved", ref: options.base, reason: "the base names no commit" });
