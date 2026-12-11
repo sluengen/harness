@@ -170,10 +170,13 @@ ticket held for a reason nobody wrote down.
 
 Parked is the spine's (*Parked*): not a hold, so `park` never assigns.
 
-**`park <ticket>`** writes the comment (the branch, the commit its build handed
-off at PASS with the reviewer's record included, and why it is parked), then the
-`parked` label, then reads both back. The latest park comment is the train's
-record, and it releases any claim whatever its age.
+**`park <ticket>`** writes the comment, opening `**Parked.**` as a claim opens
+`**Claim.**` (the branch, the commit its build handed off at PASS with the
+reviewer's record included, and why it is parked), then the `parked` label, then
+reads both back. The opening is how a reader finds it: the label's event marks
+only the label's first application, so a ticket parked again with the label
+still on leaves no new event. The latest park comment is the train's record, and
+it releases any claim whatever its age.
 
 **`unpark <ticket>`** removes the `parked` label, then reads the ticket back to
 confirm it is gone. It writes no comment: whatever moved the ticket on, a close,

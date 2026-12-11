@@ -341,7 +341,9 @@ open queue, and compare the rows returned against it.** A limit chosen
 generously is the cheap way never to stand at one. `gh project item-list` applies a default when none is
 given, and a board that has outgrown it drops rows at exit 0 — the same silence
 as the unpaginated comments call under `open`. A row count equal to the limit is
-a read that stopped, not a queue that ended.
+a read that stopped, not a queue that ended. The board read is the exception,
+because its items include Done history: it reports a `totalCount`, so size its
+`--limit` from that count and judge it stopped where its rows fall short of it.
 
 ### The cord read — the open queue with its priorities
 
