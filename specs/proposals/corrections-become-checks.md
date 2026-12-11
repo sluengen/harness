@@ -1,11 +1,14 @@
 ---
 proposal: corrections-become-checks
-status: accepted
+status: shipped          # draft | under-decision | accepted | shipped | rejected | split | superseded
 date: 2026-12-05
+shipped: 2026-12-11
 related: [do-less-at-ingestion, vocabulary-not-rules]
 ---
 
 # Corrections become checks, and history leaves the artefact
+
+> **Shipped 2026-12-11.** All six breakdown items have landed (#844–#849), together with the five per-skill audits item 3 spawned (#851–#855) and the work the operator's two decisions of 2026-12-09 added: #857 copies the comment check into a consumer on request, and #858–#866 script every *Enforceable* procedure the audits named. All are children of umbrella #843. Its first close-out audit found one gap: #859's tests were red on macOS, because their expected `host:` line read a boot id only from Linux's `/proc`. #869 fixed it, and the second audit found no gap. The as-built records in `specs/features/plugin-surface.md` describe what each delivered; this file is the record of the decision, not of the behaviour. Two things did not ship as written. The comment check reaches a consumer as a stamped copy, `scripts/comment-check.cjs`, which `/harness:hydrate` writes and refreshes, instead of only as a line that runs the plugin's detector, because a consumer's CI has no plugin to run it from. And the first procedure script is `scripts/park-branches.js`, chosen by counting the newest 30 recorded failures and holds rather than the last 30 closed tickets, which carried only three. Skill and spine prose (every `SKILL.md` plus `AGENTS.md`) measured 59,164 words at `f747dba` and 39,830 at `5550a5e`, so the word-cap reopen trigger under *Not doing* is not met. Everything below describes the tree as it was on 2026-12-05 and is history.
 
 ## In brief
 
