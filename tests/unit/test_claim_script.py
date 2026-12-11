@@ -106,12 +106,12 @@ def _boot_id() -> str:
         boot = PROC_BOOT_ID.read_text().strip()
         if boot:
             return boot
-    sysctl = shutil.which("sysctl")
-    if sysctl is None:
+    try:
+        proc = subprocess.run(
+            ["sysctl", "-n", "kern.bootsessionuuid"], capture_output=True, text=True, check=False
+        )
+    except FileNotFoundError:
         return ""
-    proc = subprocess.run(
-        [sysctl, "-n", "kern.bootsessionuuid"], capture_output=True, text=True, check=False
-    )
     return proc.stdout.strip() if proc.returncode == 0 else ""
 
 
