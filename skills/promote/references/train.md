@@ -194,7 +194,8 @@ directly, because a pull request a human merges cannot land inside a window.
     for protection stops it the same way too: the train needs a direct push to
     keep its window.
 11. **Red: attribute it first.** Run what failed at the current integration tip
-    (`worktree-isolation` → *A red base*).
+    (`worktree-isolation` → *A red base*). A failing test the tip does not have
+    came with the candidate, so it counts as green at the tip.
     - **A gate the host killed is not a red.** Where the gate ended with no
       failing test or check to name, because the host stopped it (out of
       memory, a timeout, a signal), there is nothing to attribute and no ticket
