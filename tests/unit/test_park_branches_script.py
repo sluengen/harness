@@ -391,11 +391,6 @@ def test_usage_errors_exit_64_with_nothing_on_stdout(tmp_path: Path, args: list[
     assert stderr
 
 
-# A park branch is a change with no ticket, so a ticket id in its slug is always a
-# mistake, and its merge commit would name a ticket the train must not close
-# (#872). Linear's `<TEAM>-<n>` is the only id a ref can carry; GitHub's `#<n>`
-# cannot appear in one. The team key comes from the caller, which resolved it.
-
 ID_NAMED = "park/20261211T005055Z-cal-3032-closeout-docs"
 
 
