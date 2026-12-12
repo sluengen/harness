@@ -9,14 +9,33 @@
  *     queue-read.js [--repo <dir>] [--limit <n>] [--now <instant>]
  *
  * Reads the backend `tracker:` names in `harness.yaml`, through
- * `harness-config.js`. Only `github` is read: issue fields come from the REST
- * API through `gh api`, Status and Priority from the Projects board through
- * `gh project`, which is GraphQL. Any other tracker is refused, so no partial
- * snapshot stands in for one.
+ * `harness-config.js`. Two are read, into one snapshot shape:
+ *
+ * - `github`: issue fields come from the REST API through `gh api`, Status and
+ *   Priority from the Projects board through `gh project`, which is GraphQL.
+ * - `linear`: one team's Backlog, Todo, In Progress and In Review issues come
+ *   from Linear's GraphQL API through `curl`, the transport
+ *   `tracker` -> `references/linear.md` names. Access is probed in that file's
+ *   order: a credential the host adds as the request leaves, then
+ *   `LINEAR_API_KEY` in the environment, then the env file `env.file` names
+ *   (else `.env`, then `.env.local`). A key reaches `curl` through its
+ *   environment and `--expand-header`, never its command line. The team is the
+ *   workspace's only one, or, among several, the one `tracker_address.team`
+ *   names. A row is keyed by Linear's integer issue `number`, unique within the
+ *   team, with its `identifier` (`CAL-12`) and `project` beside it; state comes
+ *   from the workflow state's `type` (`backlog` is Backlog, `unstarted` Todo, a
+ *   `started` state keeps its name); priority `1`..`4` is `P1`..`P4` and `0` is
+ *   unpriced; `blocked_by` and `blocking` are the open `blocks` edges in
+ *   `inverseRelations` and `relations`. No path reaching Linear is an
+ *   `unreadable` cord, never an empty queue.
+ *
+ * Any other tracker is refused, so no partial snapshot stands in for one.
  *
  * The issue read is given `--limit` (default 100). A read whose rows reach the
  * limit stopped rather than finished, so it is read once more at twice the
- * limit, and one still at the limit leaves `complete` false.
+ * limit, and one still at the limit leaves `complete` false. On Linear the
+ * connection says so itself: `pageInfo.hasNextPage` at the limit is a read that
+ * stopped.
  *
  * The board holds every item ever added, Done history included, so its size
  * says nothing about the queue's. Its read starts at `--limit` and, where the
@@ -55,7 +74,7 @@
  * Exit codes:
  *
  *   0  a snapshot, whatever it says
- *   2  refusal             `unsupported` tracker, or `invalid` configuration,
+ *   2  refusal             `unsupported` tracker, or `invalid` GitHub address,
  *                          as JSON
  *   3  could not run       stderr only
  *   64 usage               stderr only
@@ -72,6 +91,8 @@ const { spawnSync } = require("child_process");
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
 const ACTIVE = ["In Progress", "In Review"];
 const CLAIM = path.join(__dirname, "claim.js");
+const LINEAR = "https://api.linear.app/graphql";
+const LINEAR_PRIORITY = [null, "P1", "P2", "P3", "P4"];
 
 class Usage extends Error {}
 
@@ -111,7 +132,7 @@ function topLevel(dir) {
   return result.status === 0 ? result.stdout.trim() : dir;
 }
 
-/** The GitHub address the repo declares, or a :class:`Refusal`. */
+/** The tracker address the repo declares, or a :class:`Refusal`. */
 function address(top) {
   const unreadable = [];
   const declared = require("./harness-config.js").declaredTracker(top, (source) => unreadable.push(source));
@@ -119,15 +140,23 @@ function address(top) {
     throw new Refusal("invalid", `the configuration cannot be read: ${unreadable.join(", ")}`);
   }
   if (declared.tracker === null) throw new Refusal("invalid", "harness.yaml declares no tracker");
+  if (declared.tracker === "linear") {
+    return {
+      tracker: "linear",
+      top,
+      team: declared.tracker_address.team ?? null,
+      envFile: declared.env.file ?? null,
+    };
+  }
   if (declared.tracker !== "github") {
-    throw new Refusal("unsupported", `tracker ${declared.tracker} has no queue read; only github is read`);
+    throw new Refusal("unsupported", `tracker ${declared.tracker} has no queue read; github and linear are read`);
   }
   const repo = /^([^/\s]+)\/([^/\s]+)$/.exec(declared.github.repo ?? "");
   const project = /^([^/\s]+)\/(\d+)$/.exec(declared.github.project ?? "");
   if (!repo || !project) {
     throw new Refusal("invalid", "harness.yaml must declare github.repo as <owner>/<name> and github.project as <owner>/<number>");
   }
-  return { owner: repo[1], name: repo[2], slug: repo[0], boardOwner: project[1], board: project[2] };
+  return { tracker: "github", owner: repo[1], name: repo[2], slug: repo[0], boardOwner: project[1], board: project[2] };
 }
 
 /** One `gh` call: `{ok, stdout, error}`. */
@@ -194,10 +223,14 @@ function claimStatus(options, args) {
   return { code: result.status, answer: JSON.parse(result.stdout) };
 }
 
-function readClaim(where, options, row, unreadable) {
-  const comments = list(`repos/${where.slug}/issues/${row.number}/comments`);
+/**
+ * The row's latest claim and its status. `comments(row)` answers `{items}`,
+ * each `{body, created_at}` oldest first, or `{error, read}`.
+ */
+function readClaim(comments, options, row, unreadable) {
+  comments = comments(row);
   if (comments.error) {
-    unreadable.push({ read: `comments #${row.number}`, error: comments.error });
+    unreadable.push({ read: comments.read, error: comments.error });
     return null;
   }
   const latest = comments.items.filter((c) => String(c.body ?? "").trimStart().startsWith("**Claim.**")).pop();
@@ -296,7 +329,27 @@ function snapshot(where, options) {
     };
   });
 
-  const complete = completed.every(Boolean);
+  const comments = (row) => {
+    const read = list(`repos/${where.slug}/issues/${row.number}/comments`);
+    return read.error ? { error: read.error, read: `comments #${row.number}` } : read;
+  };
+  return assemble(options, {
+    complete: completed.every(Boolean),
+    reads,
+    unreadable,
+    priorities,
+    readable: boardReadable && reads.issues !== null,
+    rows,
+    comments,
+  });
+}
+
+/**
+ * The snapshot from rows either backend read: the cord, the unpriced bugs, the
+ * stateless and in-flight tickets with their claims. `readable` is whether the
+ * rows carry state and priority at all.
+ */
+function assemble(options, { complete, reads, unreadable, priorities, readable, rows, comments }) {
   const claims = claimStatus(options, []);
   const declared = claims.code === 0;
   const withClaim = (row) => ({
@@ -304,12 +357,12 @@ function snapshot(where, options) {
     state: row.state,
     held: row.held,
     parked: row.labels.includes("parked"),
-    claim: declared ? readClaim(where, options, row, unreadable) : null,
+    claim: declared ? readClaim(comments, options, row, unreadable) : null,
   });
 
   const pulled = rows.filter((row) => row.kind === "bug" && row.priority === "P1");
   let cord;
-  if (!boardReadable || reads.issues === null) cord = { status: "unreadable", tickets: [] };
+  if (!readable) cord = { status: "unreadable", tickets: [] };
   else if (pulled.length) cord = { status: "pulled", tickets: pulled.map(withClaim) };
   else if (!complete) cord = { status: "incomplete", tickets: [] };
   else cord = { status: "clear", tickets: [] };
@@ -321,12 +374,207 @@ function snapshot(where, options) {
     unreadable,
     priorities,
     cord,
-    unpriced: boardReadable ? rows.filter((row) => row.kind === "bug" && !priced.has(row.number)).map((row) => row.number) : null,
-    stateless: boardReadable ? rows.filter((row) => row.state === null && !row.held).map(withClaim) : null,
+    unpriced: readable ? rows.filter((row) => row.kind === "bug" && !priced.has(row.number)).map((row) => row.number) : null,
+    stateless: readable ? rows.filter((row) => row.state === null && !row.held).map(withClaim) : null,
     in_flight: rows.filter((row) => ACTIVE.includes(row.state)).map(withClaim),
     claims: declared ? "declared" : claims.answer.status,
     rows,
   };
+}
+
+/**
+ * One GraphQL request to Linear through `curl`: `{data}`, or `{error}` carrying
+ * curl's error or Linear's `errors[].message`. `access.key`, where set, goes to
+ * curl in its environment and is expanded into the header by curl itself.
+ */
+function linear(access, query, variables = {}) {
+  const args = ["-sS", "-X", "POST", LINEAR];
+  let env = process.env;
+  if (access.key !== undefined) {
+    args.push("--variable", "%LINEAR_API_KEY", "--expand-header", "Authorization: {{LINEAR_API_KEY}}");
+    env = { ...process.env, LINEAR_API_KEY: access.key };
+  }
+  args.push("-H", "Content-Type: application/json", "-d", "@-");
+  const result = spawnSync("curl", args, {
+    input: JSON.stringify({ query, variables }),
+    encoding: "utf8",
+    env,
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  if (result.error) return { error: result.error.message };
+  if (result.status !== 0) return { error: (result.stderr || result.stdout || `curl exited ${result.status}`).trim() };
+  let answer;
+  try {
+    answer = JSON.parse(result.stdout);
+  } catch {
+    return { error: `not Linear's JSON: ${result.stdout.slice(0, 200).trim()}` };
+  }
+  if (Array.isArray(answer?.errors) && answer.errors.length) {
+    return { error: answer.errors.map((e) => String(e?.message ?? JSON.stringify(e))).join("; ") };
+  }
+  if (!answer || typeof answer.data !== "object" || answer.data === null) return { error: "Linear answered no data" };
+  return { data: answer.data };
+}
+
+/** `LINEAR_API_KEY` from an env file, one layer of matching quotes stripped, or null. */
+function envFileKey(file) {
+  let text;
+  try {
+    text = require("fs").readFileSync(file, "utf8");
+  } catch {
+    return null;
+  }
+  const line = text.split("\n").map((raw) => raw.replace(/\r$/, "")).find((raw) => /^\s*LINEAR_API_KEY=/.test(raw));
+  if (line === undefined) return null;
+  const value = line.replace(/^\s*LINEAR_API_KEY=/, "").replace(/^"(.*)"$/, "$1").replace(/^'(.*)'$/, "$1");
+  return value === "" ? null : value;
+}
+
+/**
+ * The first access path whose `viewer` probe answers, in the order
+ * `references/linear.md` gives, as `{access}`, or `{error}` naming each failure.
+ * Access is a non-empty `viewer.id`, never an HTTP status.
+ */
+function linearAccess(where) {
+  const failures = [];
+  const answers = (access, label) => {
+    const probe = linear(access, "query Viewer { viewer { id } }");
+    if (probe.data?.viewer?.id) return true;
+    failures.push(`${label}: ${probe.error ?? "no viewer id"}`);
+    return false;
+  };
+  if (answers({}, "host credential")) return { access: {} };
+  const fromEnv = process.env.LINEAR_API_KEY;
+  if (fromEnv) {
+    if (answers({ key: fromEnv }, "LINEAR_API_KEY")) return { access: { key: fromEnv } };
+  } else failures.push("LINEAR_API_KEY: unset");
+  for (const file of where.envFile ? [where.envFile] : [".env", ".env.local"]) {
+    const key = envFileKey(path.resolve(where.top, file));
+    if (key === null) failures.push(`${file}: no LINEAR_API_KEY`);
+    else if (answers({ key }, file)) return { access: { key } };
+  }
+  return { error: failures.join("; ") };
+}
+
+/** The team key: the workspace's only team, or among several the declared one. */
+function linearTeam(access, where) {
+  const read = linear(access, "query Teams { teams(first: 250) { nodes { id key name } } }");
+  if (read.error) return { error: read.error };
+  const keys = (read.data.teams?.nodes ?? []).map((t) => t.key);
+  if (keys.length === 1) return { team: keys[0] };
+  if (keys.length > 1 && where.team !== null && keys.includes(where.team)) return { team: where.team };
+  if (keys.length === 0) return { error: "the workspace has no team" };
+  return {
+    error: `the workspace has ${keys.length} teams (${keys.join(", ")}); declare tracker_address.team as one of them`,
+  };
+}
+
+const QUEUE = [
+  "query Queue($team: String!, $first: Int!, $after: String) {",
+  " issues(first: $first, after: $after, filter: {",
+  ' team: { key: { eq: $team } }, state: { type: { in: ["backlog", "unstarted", "started"] } } }) {',
+  " nodes { number identifier title priority state { name type } assignee { id }",
+  " labels(first: 50) { nodes { name } } project { name } parent { number identifier }",
+  " relations(first: 50) { nodes { type relatedIssue { number identifier state { type } } } }",
+  " inverseRelations(first: 50) { nodes { type issue { number identifier state { type } } } } }",
+  " pageInfo { hasNextPage endCursor } } }",
+].join("");
+
+/** Up to `limit` queue issues, and whether the connection had more. */
+function readLinearIssues(access, team, limit) {
+  const rows = [];
+  let after = null;
+  let more = false;
+  while (rows.length < limit) {
+    const read = linear(access, QUEUE, { team, first: Math.min(50, limit - rows.length), after });
+    if (read.error) return { error: read.error, limit };
+    const page = read.data.issues ?? {};
+    rows.push(...(page.nodes ?? []));
+    more = page.pageInfo?.hasNextPage === true;
+    after = page.pageInfo?.endCursor ?? null;
+    if (!more) break;
+  }
+  return { rows, limit, more };
+}
+
+function linearSnapshot(where, options) {
+  const unreadable = [];
+  const reads = { issues: null };
+  const failed = (read, error) => {
+    unreadable.push({ read, error });
+    return assemble(options, { complete: false, reads, unreadable, priorities: [], readable: false, rows: [], comments: null });
+  };
+
+  const reached = linearAccess(where);
+  if (reached.error) return failed("linear", reached.error);
+  const { access } = reached;
+  const found = linearTeam(access, where);
+  if (found.error) return failed("team", found.error);
+
+  let issues = readLinearIssues(access, found.team, options.limit);
+  if (!issues.error && issues.more) issues = readLinearIssues(access, found.team, options.limit * 2);
+  if (issues.error) return failed("issues", issues.error);
+  reads.issues = { limit: issues.limit, rows: issues.rows.length };
+
+  const open = (state) => state?.type !== "completed" && state?.type !== "canceled";
+  const parents = new Map();
+  const openChildren = (parent) => {
+    if (!parents.has(parent.identifier)) {
+      const read = linear(
+        access,
+        "query Children($id: String!) { issue(id: $id) { children(first: 250) { nodes { state { type } } } } }",
+        { id: parent.identifier },
+      );
+      if (read.error) unreadable.push({ read: `children ${parent.identifier}`, error: read.error });
+      const nodes = read.data?.issue?.children?.nodes;
+      parents.set(parent.identifier, read.error || !nodes ? null : nodes.filter((c) => open(c.state)).length);
+    }
+    return parents.get(parent.identifier);
+  };
+  const rows = issues.rows.map((issue) => {
+    const labels = (issue.labels?.nodes ?? []).map((l) => l.name);
+    const state = issue.state ?? {};
+    return {
+      number: issue.number,
+      identifier: issue.identifier,
+      title: issue.title,
+      state: state.type === "backlog" ? "Backlog" : state.type === "unstarted" ? "Todo" : state.name ?? null,
+      kind: labels.some((l) => String(l).toLowerCase() === "bug") ? "bug" : "other",
+      priority: LINEAR_PRIORITY[issue.priority] ?? null,
+      held: issue.assignee != null,
+      labels,
+      project: issue.project?.name ?? null,
+      blocked_by: (issue.inverseRelations?.nodes ?? [])
+        .filter((r) => r.type === "blocks" && open(r.issue?.state))
+        .map((r) => r.issue.number),
+      blocking: (issue.relations?.nodes ?? [])
+        .filter((r) => r.type === "blocks" && open(r.relatedIssue?.state))
+        .map((r) => r.relatedIssue.number),
+      parent: issue.parent ? { number: issue.parent.number, open_children: openChildren(issue.parent) } : null,
+    };
+  });
+
+  const comments = (row) => {
+    const read = linear(
+      access,
+      "query Comments($id: String!) { issue(id: $id) { comments(first: 250) { nodes { body createdAt } } } }",
+      { id: row.identifier },
+    );
+    if (read.error) return { error: read.error, read: `comments ${row.identifier}` };
+    const nodes = read.data?.issue?.comments?.nodes ?? [];
+    const items = nodes.map((c) => ({ body: c.body, created_at: c.createdAt }));
+    items.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+    return { items };
+  };
+  return assemble(options, {
+    complete: !issues.more,
+    reads,
+    unreadable,
+    priorities: LINEAR_PRIORITY.slice(1),
+    readable: true,
+    rows,
+    comments,
+  });
 }
 
 function main(argv) {
@@ -340,7 +588,8 @@ function main(argv) {
       process.stdout.write(`${JSON.stringify({ status: err.status, reason: err.message })}\n`);
       return 2;
     }
-    process.stdout.write(`${JSON.stringify(snapshot(where, options))}\n`);
+    const read = where.tracker === "linear" ? linearSnapshot(where, options) : snapshot(where, options);
+    process.stdout.write(`${JSON.stringify(read)}\n`);
     return 0;
   } catch (err) {
     if (err instanceof Usage) {

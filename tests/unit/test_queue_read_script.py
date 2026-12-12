@@ -22,7 +22,8 @@ Measured here:
   comment opening ``**Parked.**`` (``tracker`` -> ``park``), never by the
   ``parked`` label's event, which a re-park with the label still on never emits.
 * **Configuration.** The tracker and its address come from
-  ``harness-config.js``'s ``declaredTracker``; a tracker other than GitHub is
+  ``harness-config.js``'s ``declaredTracker``; a tracker with no queue read
+  (neither GitHub nor Linear, which ``test_queue_read_linear.py`` measures) is
   refused with no snapshot.
 """
 
@@ -506,11 +507,11 @@ def test_an_undeclared_claim_bound_reads_no_claims(tmp_path: Path) -> None:
     assert not any("comments" in a for c in calls for a in c)
 
 
-def test_a_tracker_other_than_github_is_refused(tmp_path: Path) -> None:
-    code, out, _, calls = _read(tmp_path, {}, config="tracker: linear\nrepo:\n  project: X\n")
+def test_a_tracker_with_no_queue_read_is_refused(tmp_path: Path) -> None:
+    code, out, _, calls = _read(tmp_path, {}, config="tracker: jira\nrepo:\n  project: X\n")
     assert code == 2
     assert out["status"] == "unsupported"
-    assert "linear" in out["reason"]
+    assert "jira" in out["reason"]
     assert "rows" not in out
     assert calls == []
 
@@ -556,19 +557,24 @@ def _declared(tmp_path: Path, config: str) -> tuple[dict[str, Any], list[str]]:
 
 def test_declared_tracker_reads_the_scalar_and_the_github_map(tmp_path: Path) -> None:
     tracker, bad = _declared(tmp_path, CONFIG)
-    assert tracker == {"tracker": "github", "github": {"repo": "acme/app", "project": "acme/7"}}
+    assert tracker == {
+        "tracker": "github",
+        "github": {"repo": "acme/app", "project": "acme/7"},
+        "tracker_address": {},
+        "env": {},
+    }
     assert bad == []
 
 
 def test_declared_tracker_reports_a_spelling_it_cannot_read(tmp_path: Path) -> None:
     tracker, bad = _declared(tmp_path, "tracker:\n  name: github\n")
-    assert tracker == {"tracker": None, "github": {}}
+    assert tracker == {"tracker": None, "github": {}, "tracker_address": {}, "env": {}}
     assert len(bad) == 1 and bad[0].endswith("harness.yaml")
 
 
 def test_declared_tracker_is_empty_where_nothing_is_declared(tmp_path: Path) -> None:
     tracker, bad = _declared(tmp_path, "repo:\n  name: x\n")
-    assert tracker == {"tracker": None, "github": {}}
+    assert tracker == {"tracker": None, "github": {}, "tracker_address": {}, "env": {}}
     assert bad == []
 
 

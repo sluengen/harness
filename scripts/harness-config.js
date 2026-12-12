@@ -406,17 +406,21 @@ function declaredLoop(top, onUnreadable) {
   return readMap(top, "loop", onUnreadable);
 }
 
-/** The ``tracker:`` scalar and the ``github:`` map the repo at ``top`` declares.
+/** The ``tracker:`` scalar and the maps a queue read addresses it by.
  *
  * Read by ``scripts/queue-read.js``, which reads the queue only from the
- * backend ``tracker:`` names, at the address ``github:`` gives. **It reads
+ * backend ``tracker:`` names, at the address ``github:`` gives or, for Linear,
+ * through the team and env file the other two maps declare. **It reads
  * ``harness.yaml`` alone**, as :func:`declaredCadence` does: a spine's fenced
  * example would otherwise name the backend of every consumer that declares none.
  *
- * Returns ``{tracker, github}``. ``tracker`` is the plain scalar, or ``null``
- * where none is declared or the spelling cannot be read; the second case calls
- * ``onUnreadable``, because an unread backend must not look like an undeclared
- * one. ``github`` is :func:`readMap`'s answer, ``{}`` where nothing is declared.
+ * Returns ``{tracker, github, tracker_address, env}``. ``tracker`` is the plain
+ * scalar, or ``null`` where none is declared or the spelling cannot be read; the
+ * second case calls ``onUnreadable``, because an unread backend must not look
+ * like an undeclared one. Each of the three maps is :func:`readMap`'s answer,
+ * ``{}`` where nothing is declared: ``github`` addresses a GitHub tracker, and
+ * ``tracker_address`` (its ``team``) and ``env`` (its ``file``) are what a Linear
+ * read needs.
  */
 function declaredTracker(top, onUnreadable) {
   const KEY = topLevelKey("tracker");
@@ -431,7 +435,13 @@ function declaredTracker(top, onUnreadable) {
     tracker = plainScalar(KEY.exec(line)[1]);
     if (tracker === null && onUnreadable) onUnreadable(selected.source);
   }
-  return { tracker, github: readMap(top, "github", onUnreadable, ["harness.yaml"]) };
+  const only = ["harness.yaml"];
+  return {
+    tracker,
+    github: readMap(top, "github", onUnreadable, only),
+    tracker_address: readMap(top, "tracker_address", onUnreadable, only),
+    env: readMap(top, "env", onUnreadable, only),
+  };
 }
 
 /**
