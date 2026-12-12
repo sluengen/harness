@@ -18,7 +18,9 @@ Measured here:
 * **A refused board** leaves the snapshot readable and says what it could not
   read; a board with no ``Priority`` field is the same.
 * **Claims** carry the answer ``scripts/claim.js status`` gives for the same
-  facts, compared against a direct call to it.
+  facts, compared against a direct call to it. A claim is released by a later
+  comment opening ``**Parked.**`` (``tracker`` -> ``park``), never by the
+  ``parked`` label's event, which a re-park with the label still on never emits.
 * **Configuration.** The tracker and its address come from
   ``harness-config.js``'s ``declaredTracker``; a tracker other than GitHub is
   refused with no snapshot.
@@ -404,6 +406,10 @@ def _claim_body(branch: str) -> str:
     return f"**Claim.** run: r1\ntaken: x\nbranch: {branch}\nhost: elsewhere 1234\n\nnotes"
 
 
+def _park_body(branch: str) -> str:
+    return f"**Parked.** branch: {branch}\ncommit: abc123\n\nwaits for the train"
+
+
 def _claim_js(repo: Path, claimed_at: str, state: str, parked: bool) -> dict[str, Any]:
     proc = subprocess.run(
         [
@@ -449,7 +455,10 @@ def test_in_flight_tickets_carry_the_status_claim_js_gives(tmp_path: Path) -> No
             {"body": "a note", "created_at": "2026-12-09T13:00:00Z"},
             {"body": _claim_body("70-live"), "created_at": "2026-12-09T13:10:00Z"},
         ],
-        "71": [{"body": _claim_body("71-park"), "created_at": "2026-12-09T12:00:00Z"}],
+        "71": [
+            {"body": _claim_body("71-park"), "created_at": "2026-12-09T12:00:00Z"},
+            {"body": _park_body("71-park"), "created_at": "2026-12-09T12:05:00Z"},
+        ],
         "72": [{"body": _claim_body("72-stale"), "created_at": "2026-12-09T09:00:00Z"}],
         "73": [{"body": "no claim here", "created_at": "2026-12-09T09:00:00Z"}],
     }
@@ -561,3 +570,56 @@ def test_declared_tracker_is_empty_where_nothing_is_declared(tmp_path: Path) -> 
     tracker, bad = _declared(tmp_path, "repo:\n  name: x\n")
     assert tracker == {"tracker": None, "github": {}}
     assert bad == []
+
+
+def _one_claim(tmp_path: Path, comments: list[dict[str, str]], events: list[dict[str, Any]]) -> Any:
+    fixture = {
+        "issues": [_issue(80, labels=("parked",))],
+        "board": _board([_item(80, "In Review", "P2")]),
+        "comments": {"80": comments},
+        "events": {"80": events},
+    }
+    code, out, err, _ = _read(tmp_path, fixture)
+    assert code == 0, err
+    return out["in_flight"][0]["claim"]
+
+
+def test_a_park_comment_after_the_claim_releases_it_with_no_new_label_event(
+    tmp_path: Path,
+) -> None:
+    """A re-park with the label still on emits no ``labeled`` event; the comment releases."""
+    claim = _one_claim(
+        tmp_path,
+        [
+            {"body": _claim_body("80-b"), "created_at": "2026-12-09T13:00:00Z"},
+            {"body": _park_body("80-b"), "created_at": "2026-12-09T13:30:00Z"},
+        ],
+        [{"event": "labeled", "label": {"name": "parked"}, "created_at": "2026-12-09T11:00:00Z"}],
+    )
+    assert claim["status"] == "released"
+
+
+def test_a_label_event_after_the_claim_without_a_park_comment_releases_nothing(
+    tmp_path: Path,
+) -> None:
+    claim = _one_claim(
+        tmp_path,
+        [
+            {"body": _claim_body("80-b"), "created_at": "2026-12-09T13:00:00Z"},
+            {"body": "parked for now", "created_at": "2026-12-09T13:30:00Z"},
+        ],
+        [{"event": "labeled", "label": {"name": "parked"}, "created_at": "2026-12-09T13:30:00Z"}],
+    )
+    assert claim["status"] == "live"
+
+
+def test_a_park_comment_before_the_claim_releases_nothing(tmp_path: Path) -> None:
+    claim = _one_claim(
+        tmp_path,
+        [
+            {"body": _park_body("80-a"), "created_at": "2026-12-09T12:30:00Z"},
+            {"body": _claim_body("80-b"), "created_at": "2026-12-09T13:00:00Z"},
+        ],
+        [],
+    )
+    assert claim["status"] == "live"

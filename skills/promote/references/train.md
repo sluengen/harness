@@ -194,7 +194,8 @@ directly, because a pull request a human merges cannot land inside a window.
     for protection stops it the same way too: the train needs a direct push to
     keep its window.
 11. **Red: attribute it first.** Run what failed at the current integration tip
-    (`worktree-isolation` → *A red base*).
+    (`worktree-isolation` → *A red base*). A failing test the tip does not have
+    came with the candidate, so it counts as green at the tip.
     - **A gate the host killed is not a red.** Where the gate ended with no
       failing test or check to name, because the host stopped it (out of
       memory, a timeout, a signal), there is nothing to attribute and no ticket
@@ -210,7 +211,9 @@ directly, because a pull request a human merges cannot land inside a window.
       train goes to *Leaving*, which files or extends its P1.
     - **Green at the tip:** fall back. First ask whether the failure **names a
       ticket**. Pass each failing test file and each path the failure's output
-      names, and each boarded ticket with its branch:
+      names, repository-relative (the script takes an absolute path inside
+      the checkout as its repository-relative form and refuses one outside
+      it), and each ticket step 7 did not eject, with its branch:
 
       ```bash
       node <plugin-root>/scripts/train-attribute.js --repo <checkout> --base <remote>/<integration> --branch <ticket>=<branch> … --failing <path> …

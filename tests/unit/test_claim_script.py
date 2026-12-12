@@ -39,7 +39,7 @@ import pytest
 from tests.unit._prose import REPO_ROOT
 
 SCRIPT = REPO_ROOT / "scripts" / "claim.js"
-BOOT_ID = Path("/proc/sys/kernel/random/boot_id")
+PROC_BOOT_ID = Path("/proc/sys/kernel/random/boot_id")
 NOW = "2026-12-09T12:00:00Z"
 
 
@@ -100,11 +100,25 @@ def _claim(
     )
 
 
+def _boot_id() -> str:
+    """This host's boot id from the sources ``claim.js`` reads, in its order, or ``""``."""
+    if PROC_BOOT_ID.exists():
+        boot = PROC_BOOT_ID.read_text().strip()
+        if boot:
+            return boot
+    try:
+        proc = subprocess.run(
+            ["sysctl", "-n", "kern.bootsessionuuid"], capture_output=True, text=True, check=False
+        )
+    except FileNotFoundError:
+        return ""
+    return proc.stdout.strip() if proc.returncode == 0 else ""
+
+
 def _this_host_line() -> str:
     name = socket.gethostname().split(".")[0]
-    if BOOT_ID.exists():
-        return f"host: {name} {BOOT_ID.read_text().strip()}"
-    return f"host: {name}"
+    boot = _boot_id()
+    return f"host: {name} {boot}" if boot else f"host: {name}"
 
 
 def _module(expression: str) -> str:
@@ -345,7 +359,7 @@ def test_only_a_live_claim_is_fresh(
     [
         f"host: {socket.gethostname().split('.')[0]}",
         f"host: {socket.gethostname().split('.')[0]} 00000000-0000-0000-0000-000000000000",
-        "host: elsewhere " + (BOOT_ID.read_text().strip() if BOOT_ID.exists() else "x"),
+        "host: elsewhere " + (_boot_id() or "x"),
     ],
     ids=["name-only", "another-boot", "another-name"],
 )

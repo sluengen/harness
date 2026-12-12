@@ -16,8 +16,11 @@ What is measured here, and why each matters:
 * **A refusal is never ``none``** (AC-3). An unresolvable ref, a branch with no
   merge base, or a directory outside a checkout exits 2 with a ``case``,
   because ``none`` would let a red ticket ride the next train.
-* **Usage is checked before git is asked.** An absolute or escaping failing path
-  could never match and would answer ``none`` for the wrong reason.
+* **A failing path is repository-relative.** An absolute path inside the
+  checkout is stripped to its repository-relative form, the checkout reached
+  through a symlink included; an absolute path outside it, or a relative one
+  that escapes, could never match and would answer ``none`` for the wrong
+  reason, so it is usage.
 
 The base is ``trunk`` rather than ``dev``, so a script that assumed the
 integration branch's name fails.
@@ -166,6 +169,40 @@ def test_a_path_the_base_changed_after_the_cut_is_in_no_branch_diff(repo: Path) 
 def test_a_leading_dot_slash_is_the_same_path(repo: Path) -> None:
     code, payload = _attribute(repo, "./src/two.py")
     assert (code, payload["case"], payload["ticket"]) == (0, "named", "102")
+
+
+def test_an_absolute_path_inside_the_checkout_is_its_repository_relative_path(
+    repo: Path,
+) -> None:
+    """A gate that prints a failing file by its absolute path still names the ticket.
+
+    Refusing it as usage would stop the train's fallback as
+    ``stopped: attribution refused`` for a path the checkout holds.
+    """
+    code, payload = _attribute(repo, str(repo / "src" / "three.py"))
+    assert (code, payload["case"], payload["ticket"]) == (0, "named", "103")
+    assert payload["failing"] == ["src/three.py"]
+
+
+def test_the_checkout_reached_through_a_symlink_strips_the_same_way(
+    repo: Path, tmp_path: Path
+) -> None:
+    link = tmp_path / "linked"
+    link.symlink_to(repo)
+    code, payload = _attribute(link, str(link / "src" / "three.py"))
+    assert (code, payload["case"], payload["ticket"]) == (0, "named", "103")
+    assert payload["failing"] == ["src/three.py"]
+
+
+def test_an_absolute_path_outside_the_checkout_is_still_usage(
+    repo: Path, tmp_path: Path
+) -> None:
+    beside = tmp_path / "repo-other" / "src" / "three.py"
+    code, _, err = _run(
+        repo, "--repo", str(repo), "--base", "trunk", *BOARD, "--failing", str(beside)
+    )
+    assert code == 64
+    assert err.startswith("train-attribute: ")
 
 
 def test_a_renamed_away_path_belongs_to_the_branch_that_renamed_it(repo: Path) -> None:

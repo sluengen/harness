@@ -46,8 +46,10 @@
  *
  * A cord, in-flight or stateless entry carries `claim`: the latest comment
  * opening `**Claim.**`, its timestamp, its `branch:` and `host:` lines, and the
- * status `claim.js status` prints for it. Its `--parked` is whether the
- * `parked` label was last applied after the claim. A stateless ticket has no
+ * status `claim.js status` prints for it. Its `--parked` is whether a comment
+ * opening `**Parked.**` (`tracker` -> `park`) is later than the claim; the
+ * `parked` label's event is not read, since a re-park with the label still on
+ * emits none. A stateless ticket has no
  * state to judge a claim by, so its claim carries no status.
  *
  * Exit codes:
@@ -209,16 +211,9 @@ function readClaim(where, options, row, unreadable) {
   if (row.state === null) {
     return { ...facts, status: null, fresh: false, reason: "the ticket has no board state to judge the claim by", age_minutes: null };
   }
-  let parked = false;
-  if (row.labels.includes("parked")) {
-    const events = list(`repos/${where.slug}/issues/${row.number}/events`);
-    if (events.error) {
-      unreadable.push({ read: `events #${row.number}`, error: events.error });
-      return null;
-    }
-    const applied = events.items.filter((e) => e.event === "labeled" && e.label?.name === "parked").pop();
-    parked = applied !== undefined && Date.parse(applied.created_at) > Date.parse(facts.claimed_at);
-  }
+  const parked = comments.items.some(
+    (c) => String(c.body ?? "").trimStart().startsWith("**Parked.**") && Date.parse(c.created_at) > Date.parse(facts.claimed_at),
+  );
   const args = ["--claimed-at", facts.claimed_at, "--state", row.state, "--held", String(row.held), "--parked", String(parked)];
   if (facts.host_line !== null) args.push("--host-line", facts.host_line);
   return { ...facts, ...claimStatus(options, args).answer };
