@@ -389,3 +389,90 @@ def test_usage_errors_exit_64_with_nothing_on_stdout(tmp_path: Path, args: list[
     assert code == 64
     assert stdout == ""
     assert stderr
+
+
+# A park branch is a change with no ticket, so a ticket id in its slug is always a
+# mistake, and its merge commit would name a ticket the train must not close
+# (#872). Linear's `<TEAM>-<n>` is the only id a ref can carry; GitHub's `#<n>`
+# cannot appear in one. The team key comes from the caller, which resolved it.
+
+ID_NAMED = "park/20261211T005055Z-cal-3032-closeout-docs"
+
+
+def _linear(fx: Fixture) -> None:
+    (fx.repo / "harness.yaml").write_text(
+        f"tracker: linear\nbranches:\n  integration: {fx.integration}\n"
+    )
+
+
+def test_a_slug_carrying_the_team_key_and_a_number_is_id_named_not_open(fx: Fixture) -> None:
+    _linear(fx)
+    fx.park(ID_NAMED)
+    fx.park("park/20261211T010000Z-CAL-12")
+    fx.park("park/20261212T000000Z-bump-node-24")
+    fx.park("park/20261213T000000Z-recal-7-fix")
+    fx.park("park/20261214T000000Z-xcal-3-y")
+    fx.park("park/20261215T000000Z-cal-docs")
+
+    code, payload, _, stderr = fx.run("--ticket-key", "CAL")
+
+    assert code == 0, stderr
+    assert _states(payload) == {
+        ID_NAMED: "id-named",
+        "park/20261211T010000Z-CAL-12": "id-named",
+        "park/20261212T000000Z-bump-node-24": "open",
+        "park/20261213T000000Z-recal-7-fix": "open",
+        "park/20261214T000000Z-xcal-3-y": "open",
+        "park/20261215T000000Z-cal-docs": "open",
+    }
+
+
+def test_an_id_named_branch_already_landed_reads_landed_so_it_is_deleted(fx: Fixture) -> None:
+    _linear(fx)
+    fx.land(fx.park(ID_NAMED))
+
+    code, payload, _, stderr = fx.run("--ticket-key", "cal")
+
+    assert code == 0, stderr
+    assert _states(payload) == {ID_NAMED: "landed"}
+
+
+def test_an_expected_id_named_branch_at_its_commit_stays_id_named(fx: Fixture) -> None:
+    _linear(fx)
+    sha = fx.park(ID_NAMED)
+
+    code, payload, _, stderr = fx.run("--ticket-key", "CAL", "--expect", f"{ID_NAMED}={sha}")
+
+    assert code == 0, stderr
+    assert _states(payload) == {ID_NAMED: "id-named"}
+
+
+def test_a_linear_repo_with_no_ticket_key_refuses(fx: Fixture) -> None:
+    _linear(fx)
+    fx.park(ID_NAMED)
+
+    code, payload, _, _ = fx.run()
+
+    assert code == 2
+    assert payload["case"] == "no-ticket-key"
+
+
+def test_a_github_repo_needs_no_ticket_key(fx: Fixture) -> None:
+    fx.park(ID_NAMED)
+
+    code, payload, _, stderr = fx.run()
+
+    assert code == 0, stderr
+    assert _states(payload) == {ID_NAMED: "open"}
+
+
+@pytest.mark.parametrize("key", ["3032", "cal-1", "c a l", ""])
+def test_a_malformed_ticket_key_is_a_usage_error(tmp_path: Path, key: str) -> None:
+    fx = Fixture(tmp_path)
+
+    code, _, stdout, stderr = _run(fx.repo, "--ticket-key", key)
+
+    assert code == 64
+    assert stdout == ""
+    assert "--ticket-key" in stderr
+    assert "unknown argument" not in stderr

@@ -10,7 +10,8 @@
  *
  * Usage, printing one JSON object on one line:
  *
- *     park-branches.js [--repo <dir>] [--remote <name>] [--expect park/<name>=<sha>]…
+ *     park-branches.js [--repo <dir>] [--remote <name>] [--ticket-key <KEY>]
+ *                      [--expect park/<name>=<sha>]…
  *
  * The integration branch is `branches.integration` in `harness.yaml`, read
  * through `harness-config.js`. `--remote` defaults to `origin`. The call makes
@@ -21,9 +22,20 @@
  *
  * States, against the integration tip this call fetched:
  *
- *   open    the tip is not on the integration branch: it boards
- *   landed  the tip is on the integration branch: it boards nothing, and the
- *           train deletes it
+ *   open      the tip is not on the integration branch: it boards
+ *   landed    the tip is on the integration branch: it boards nothing, and the
+ *             train deletes it
+ *   id-named  not on the integration branch, and the name carries a ticket id:
+ *             it never boards, and the train's report names it for renaming
+ *
+ * A park branch is a change with no ticket, so a ticket id in its name is always
+ * a mistake, and the train's merge commit would name a ticket it must not close.
+ * Only Linear's `<TEAM>-<n>` can appear in a ref, so `--ticket-key` gives the
+ * team key the caller resolved, and the name matches where `<key>-<digits>`
+ * stands as a whole hyphen-delimited run, case ignored: `cal-3032` is an id
+ * under `CAL`, while `recal-7` and `node-24` are not. A repo declaring
+ * `tracker: linear` refuses without it, rather than boarding what it cannot
+ * check; any other tracker needs none.
  *
  * `--expect` (repeatable) names the branches a train read and the commit it read
  * each at, and restricts the answer to them. For those, two more states come
@@ -38,7 +50,7 @@
  *   0  answered            `listed`, an empty list and any state included
  *   2  refusal             `not-a-work-tree`, `unreadable-branches`,
  *                          `no-integration-branch`, `integration-absent`,
- *                          `shallow`
+ *                          `shallow`, `no-ticket-key`
  *   3  could not run       stderr only
  *   64 usage               stderr only
  *
@@ -57,6 +69,7 @@ const { spawnSync } = require("child_process");
 
 const PREFIX = "park/";
 const SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+const TEAM_KEY = /^[A-Za-z][A-Za-z0-9]*$/;
 
 class Usage extends Error {}
 
@@ -84,7 +97,7 @@ function parse(argv) {
   const options = { remote: "origin", expect: new Map() };
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
-    if (flag !== "--repo" && flag !== "--remote" && flag !== "--expect") {
+    if (flag !== "--repo" && flag !== "--remote" && flag !== "--expect" && flag !== "--ticket-key") {
       throw new Usage(`unknown argument ${flag}`);
     }
     const value = argv[i + 1];
@@ -92,7 +105,11 @@ function parse(argv) {
     i += 1;
     if (flag === "--repo") options.repo = value;
     else if (flag === "--remote") options.remote = value;
-    else expectation(options.expect, value);
+    else if (flag === "--ticket-key") {
+      if (!TEAM_KEY.test(value)) throw new Usage(`--ticket-key ${JSON.stringify(value)}: give the team key alone, as CAL`);
+      if (options.ticketKey !== undefined) throw new Usage("--ticket-key given twice");
+      options.ticketKey = value;
+    } else expectation(options.expect, value);
   }
   return { ...options, repo: path.resolve(options.repo ?? process.cwd()) };
 }
@@ -161,6 +178,12 @@ function parkBranches(top, remote) {
   return tips;
 }
 
+/** Whether the branch's name carries `<key>-<digits>` as a whole hyphen-delimited run. */
+function idNamed(branch, key) {
+  const run = new RegExp(`(?:^|[-/_.])${key}-\\d+(?=$|[-/_.])`, "i");
+  return run.test(branch.slice(PREFIX.length));
+}
+
 function onIntegration(top, commit, integrationCommit) {
   const result = git(top, ["merge-base", "--is-ancestor", commit, integrationCommit]);
   if (result.status === 0) return true;
@@ -201,6 +224,12 @@ function run(options) {
       next: `git fetch --unshallow ${options.remote}`,
     });
   }
+  if (options.ticketKey === undefined && config().declaredTracker(top).tracker === "linear") {
+    return refusal(2, {
+      case: "no-ticket-key",
+      reason: "harness.yaml declares tracker: linear, so a park branch may carry a ticket id; pass --ticket-key <TEAM>",
+    });
+  }
   const absent = fetch(top, options.remote, integration);
   if (absent) return absent;
   const integrationCommit = must(top, ["rev-parse", `refs/remotes/${options.remote}/${integration}^{commit}`]).trim();
@@ -213,7 +242,8 @@ function run(options) {
     let state;
     if (commit === null) state = "gone";
     else if (expected !== null && commit !== expected) state = "moved";
-    else state = onIntegration(top, commit, integrationCommit) ? "landed" : "open";
+    else if (onIntegration(top, commit, integrationCommit)) state = "landed";
+    else state = options.ticketKey !== undefined && idNamed(branch, options.ticketKey) ? "id-named" : "open";
     return { branch, commit, expected, state };
   });
   return {
