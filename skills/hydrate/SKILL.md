@@ -18,7 +18,7 @@ Turns a repository into one this process can run in, and keeps it that way. The 
 
 > **Absence licenses creation. Only positive identification licenses a rewrite. Everything else is retained or blocked.**
 
-A file that does not exist has no repo-owned bytes to lose, so creating it destroys nothing. A region the plugin can positively identify as its own — the content between exactly one `spine:generated` pair — is the plugin's by declaration, and replacing it is the one rewrite the plugin makes inside a consumer's tree: generated guidance is plugin-owned and re-derived by design. Nothing else is ever rewritten.
+A file that does not exist has no repo-owned bytes to lose, so creating it destroys nothing. A region the plugin can positively identify as its own is the plugin's by declaration, and replacing it is the only rewrite the plugin makes inside a consumer's tree. There are two: the content between exactly one `spine:generated` pair (step 4), and a `scripts/comment-check.cjs` whose line 2 is the plugin's stamp (step 9). Both are plugin-owned and re-derived by design. Nothing else is ever rewritten.
 
 **There is no greenfield/brownfield branch**, because each artefact decides for itself under that rule. The two words name what the report *says*: the run reports *already hydrated* when at least one positive plugin mark is present anywhere — a `spine:generated` pair or a `harness.yaml` — and *first hydration* when none is. The label changes no step's behaviour, so a wrong label costs a sentence in a report and never a byte. A predicate keyed on what a repo *lacks* is the failure this avoids: a repo missing something because its own policy forbids it satisfies an absence test trivially, and then gets written the file it rejects.
 
