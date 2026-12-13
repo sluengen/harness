@@ -22,6 +22,13 @@ What is measured here, and why each matters:
   that escapes, could never match and would answer ``none`` for the wrong
   reason, so it is usage.
 
+* **A park branch is a candidate like a ticket** (#873). Passed as ``--park
+  park/<name>=<commit>``, a park branch whose diff alone holds the failing path
+  is named with ``ticket: null``, so the train can leave it out rather than fall
+  back. One that holds a failing path beside a ticket makes the answer
+  ``several``, so no ticket is ejected on the batch's evidence for a park
+  branch's red.
+
 The base is ``trunk`` rather than ``dev``, so a script that assumed the
 integration branch's name fails.
 """
@@ -194,9 +201,7 @@ def test_the_checkout_reached_through_a_symlink_strips_the_same_way(
     assert payload["failing"] == ["src/three.py"]
 
 
-def test_an_absolute_path_outside_the_checkout_is_still_usage(
-    repo: Path, tmp_path: Path
-) -> None:
+def test_an_absolute_path_outside_the_checkout_is_still_usage(repo: Path, tmp_path: Path) -> None:
     beside = tmp_path / "repo-other" / "src" / "three.py"
     code, _, err = _run(
         repo, "--repo", str(repo), "--base", "trunk", *BOARD, "--failing", str(beside)
@@ -288,5 +293,78 @@ def test_a_directory_outside_a_checkout_refuses(tmp_path: Path) -> None:
 )
 def test_bad_usage_exits_64_on_stderr(repo: Path, args: list[str]) -> None:
     code, _, err = _run(repo, "--repo", str(repo), *args)
+    assert code == 64
+    assert err.startswith("train-attribute: ")
+
+
+PARK = "park/20261212T000000Z-adr"
+
+
+@pytest.fixture
+def parked(repo: Path) -> tuple[Path, list[str]]:
+    """``repo`` plus a park branch that adds one file, boarded by its commit."""
+    _branch(repo, PARK, {"docs/adr/0042-train.md": "adr\n"})
+    return repo, ["--park", f"{PARK}={_git(repo, 'rev-parse', PARK)}"]
+
+
+def test_a_path_in_only_a_park_diff_names_that_park_branch(
+    parked: tuple[Path, list[str]],
+) -> None:
+    repo, park = parked
+    code, payload = _attribute(repo, "docs/adr/0042-train.md", board=[*BOARD, *park])
+    assert code == 0
+    assert payload["case"] == "named"
+    assert payload["ticket"] is None
+    assert payload["park"] == PARK
+    assert payload["branch"] == _git(repo, "rev-parse", PARK)
+    assert payload["matches"] == {PARK: ["docs/adr/0042-train.md"]}
+
+
+def test_a_named_ticket_names_no_park_branch(parked: tuple[Path, list[str]]) -> None:
+    repo, park = parked
+    code, payload = _attribute(repo, "src/one.py", board=[*BOARD, *park])
+    assert (code, payload["case"], payload["ticket"], payload["park"]) == (0, "named", "101", None)
+
+
+def test_a_park_branch_beside_a_ticket_names_no_ticket(parked: tuple[Path, list[str]]) -> None:
+    repo, park = parked
+    code, payload = _attribute(repo, "docs/adr/0042-train.md", "src/one.py", board=[*BOARD, *park])
+    assert (code, payload["case"], payload["reason"], payload["ticket"]) == (
+        0,
+        "none",
+        "several",
+        None,
+    )
+    assert payload["matches"] == {"101": ["src/one.py"], PARK: ["docs/adr/0042-train.md"]}
+
+
+def test_park_branches_alone_are_enough(parked: tuple[Path, list[str]]) -> None:
+    repo, park = parked
+    code, payload = _attribute(repo, "docs/adr/0042-train.md", board=park)
+    assert (code, payload["case"], payload["park"]) == (0, "named", PARK)
+
+
+def test_an_unresolvable_park_branch_refuses(repo: Path) -> None:
+    code, payload = _attribute(
+        repo, "src/one.py", board=[*BOARD, "--park", f"{PARK}=no-such-commit"]
+    )
+    assert code == 2
+    assert (payload["case"], payload["park"], payload["ref"]) == (
+        "unresolved",
+        PARK,
+        "no-such-commit",
+    )
+
+
+@pytest.mark.parametrize(
+    "park",
+    [
+        pytest.param(["--park", "adr=t1"], id="not-park-prefixed"),
+        pytest.param(["--park", f"{PARK}"], id="no-ref"),
+        pytest.param(["--park", f"{PARK}=t1", "--park", f"{PARK}=t2"], id="park-twice"),
+    ],
+)
+def test_bad_park_usage_exits_64_on_stderr(repo: Path, park: list[str]) -> None:
+    code, _, err = _run(repo, "--repo", str(repo), "--base", "trunk", *park, "--failing", "a.py")
     assert code == 64
     assert err.startswith("train-attribute: ")
