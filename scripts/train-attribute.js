@@ -1,19 +1,23 @@
 #!/usr/bin/env node
 /**
- * Which boarded ticket a red landing train's failure names, if any.
+ * Which boarded ticket or park branch a red landing train's failure names, if any.
  *
  * When the train's batch gate is red and the integration tip is green, the
  * train asks whether the failure names a ticket. It does where the failing
- * paths fall in exactly one boarded ticket's diff against the base. This file
- * is the one place that comparison is made; the train calls it rather than
+ * paths fall in exactly one boarded ticket's diff against the base. A boarded
+ * park branch is a candidate the same way, so its red is named as its own and
+ * never put on a ticket whose diff merely touches a failing path. This file is
+ * the one place that comparison is made; the train calls it rather than
  * comparing diffs in prose.
  *
  * Usage, printing one JSON object on one line:
  *
- *     train-attribute.js --base <ref> --branch <ticket>=<ref>... --failing <path>...
- *                        [--repo <dir>]
+ *     train-attribute.js --base <ref> --branch <ticket>=<ref>... --park park/<name>=<ref>...
+ *                        --failing <path>... [--repo <dir>]
  *
- * `--branch` and `--failing` repeat, and each is required at least once.
+ * `--branch`, `--park` and `--failing` repeat. `--failing` is required at least
+ * once, and so is one `--branch` or `--park`. A `--park` name starts `park/`,
+ * so it never collides with a ticket id.
  * A failing path is repository-relative, as `git diff --name-only` prints it; a
  * leading `./` is dropped. An absolute path inside the checkout is taken as its
  * repository-relative form, with symlinks resolved on both sides, so a gate
@@ -25,21 +29,25 @@
  * A branch's diff is `git diff --name-only --no-renames` from its merge base
  * with the base to its tip, so what the base changed after the branch was cut
  * is not in it, and a rename lists both of its paths. A ticket matches where
- * its diff holds any failing path. The rule counts tickets, never paths:
+ * its diff holds any failing path, and a park branch likewise. The rule counts
+ * candidates, never paths:
  *
- *   named  exactly one ticket matches: `ticket` and `branch` name it
- *   none   no ticket matches (`reason: no-match`), or several do
+ *   named  exactly one candidate matches: `branch` is its ref, and either
+ *          `ticket` names it with `park` null, or `park` names it with
+ *          `ticket` null
+ *   none   no candidate matches (`reason: no-match`), or several do
  *          (`reason: several`); `ticket` is null
  *
  * Both answers carry `failing`, the normalised paths, and `matches`, each
- * matching ticket with the failing paths its diff holds.
+ * matching ticket id or park name with the failing paths its diff holds.
  *
  * Exit codes:
  *
  *   0  an answer           `named` or `none`
  *   2  refusal             `not-a-work-tree`, `unresolved` (the base or a
  *                          branch names no commit), `no-merge-base` (a branch
- *                          shares no history with the base), as JSON
+ *                          shares no history with the base), as JSON; a
+ *                          branch's refusal carries `ticket` or `park`
  *   3  could not run       stderr only
  *   64 usage               stderr only
  *
@@ -105,19 +113,34 @@ function ref(flag, value) {
   return value;
 }
 
-function boarded(branches, value) {
+function boarded(branches, flag, value) {
+  const park = flag === "--park";
+  const shape = park ? "park/<name>=<ref>" : "<ticket>=<ref>";
   const at = value.indexOf("=");
-  if (at <= 0) throw new Usage(`--branch ${value}: write it as <ticket>=<ref>`);
-  const ticket = value.slice(0, at);
-  if (branches.has(ticket)) throw new Usage(`--branch names ticket ${ticket} twice`);
-  branches.set(ticket, ref(`--branch ${value}`, value.slice(at + 1)));
+  if (at <= 0) throw new Usage(`${flag} ${value}: write it as ${shape}`);
+  const name = value.slice(0, at);
+  if (park !== name.startsWith("park/") || name === "park/") {
+    throw new Usage(`${flag} ${value}: write it as ${shape}`);
+  }
+  if (branches.has(name)) throw new Usage(`${flag} names ${name} twice`);
+  branches.set(name, ref(`${flag} ${value}`, value.slice(at + 1)));
+}
+
+/** The keys a candidate's answer carries: a ticket's id or a park branch's name. */
+function candidate(name) {
+  return name.startsWith("park/") ? { ticket: null, park: name } : { ticket: name, park: null };
+}
+
+/** A refusal's key for one candidate, so it never reads a park branch as a ticket. */
+function whose(name) {
+  return name.startsWith("park/") ? { park: name } : { ticket: name };
 }
 
 function parse(argv) {
   const options = { branches: new Map(), failing: [] };
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
-    if (!["--repo", "--base", "--branch", "--failing"].includes(flag)) {
+    if (!["--repo", "--base", "--branch", "--park", "--failing"].includes(flag)) {
       throw new Usage(`unknown argument ${flag}`);
     }
     const value = argv[i + 1];
@@ -125,11 +148,13 @@ function parse(argv) {
     i += 1;
     if (flag === "--repo") options.repo = value;
     else if (flag === "--base") options.base = ref("--base", value);
-    else if (flag === "--branch") boarded(options.branches, value);
+    else if (flag === "--branch" || flag === "--park") boarded(options.branches, flag, value);
     else options.failing.push(failingPath(value));
   }
   if (options.base === undefined) throw new Usage("--base is required");
-  if (options.branches.size === 0) throw new Usage("at least one --branch <ticket>=<ref> is required");
+  if (options.branches.size === 0) {
+    throw new Usage("at least one --branch <ticket>=<ref> or --park park/<name>=<ref> is required");
+  }
   if (options.failing.length === 0) throw new Usage("at least one --failing <path> is required");
   return { ...options, repo: path.resolve(options.repo ?? process.cwd()) };
 }
@@ -190,7 +215,7 @@ function run(options) {
   for (const [ticket, name] of options.branches) {
     const tip = commitOf(top, name);
     if (tip === null) {
-      return refusal({ case: "unresolved", ticket, ref: name, reason: "the branch names no commit" });
+      return refusal({ case: "unresolved", ...whose(ticket), ref: name, reason: "the branch names no commit" });
     }
     tips.set(ticket, tip);
   }
@@ -201,7 +226,7 @@ function run(options) {
     if (from === null) {
       return refusal({
         case: "no-merge-base",
-        ticket,
+        ...whose(ticket),
         branch: options.branches.get(ticket),
         base: options.base,
         reason: "the branch shares no history with the base, so its diff cannot be read",
@@ -217,7 +242,13 @@ function run(options) {
     const [ticket] = named;
     return {
       code: 0,
-      payload: { case: "named", ticket, branch: options.branches.get(ticket), failing: options.failing, matches },
+      payload: {
+        case: "named",
+        ...candidate(ticket),
+        branch: options.branches.get(ticket),
+        failing: options.failing,
+        matches,
+      },
     };
   }
   return {

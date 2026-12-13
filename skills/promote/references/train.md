@@ -217,16 +217,26 @@ directly, because a pull request a human merges cannot land inside a window.
       ticket**. Pass each failing test file and each path the failure's output
       names, repository-relative (the script takes an absolute path inside
       the checkout as its repository-relative form and refuses one outside
-      it), and each ticket step 7 did not eject, with its branch:
+      it), each ticket step 7 did not eject, with its branch, and each park
+      branch step 7 merged, with the commit boarding recorded:
 
       ```bash
-      node <plugin-root>/scripts/train-attribute.js --repo <checkout> --base <remote>/<integration> --branch <ticket>=<branch> … --failing <path> …
+      node <plugin-root>/scripts/train-attribute.js --repo <checkout> --base <remote>/<integration> --branch <ticket>=<branch> … --park park/<name>=<commit> … --failing <path> …
       ```
 
+      Passing the park branches is what keeps a park branch's red off a
+      ticket: where one holds a failing path, the script names no ticket, so
+      no ticket is ejected on the batch's evidence for it.
       Read the JSON line and the exit code; never compare diffs in prose.
-      Exit 0 `named`: that `ticket` is the named one. Exit 0 `none`: the
-      failure names nothing, whether no boarded diff holds a failing path or
-      several do. Any other exit runs no fallback and pushes nothing: every
+      Exit 0 `named` with a `park`: that park branch is the named one. Leave
+      it where it is, reported `red`, and rebuild the candidate without it
+      rather than fall back: step 6's worktree moved to the integration tip,
+      then steps 7 to 10 once more over the same tickets and the other park
+      branches. A red on that candidate is attributed again, with no second
+      rebuild: a `named` park branch there goes to the fallback with the
+      rest. Exit 0 `named` with a `ticket`: that `ticket` is the named one.
+      Exit 0 `none`: the failure names nothing, whether no boarded diff holds
+      a failing path or several do. Any other exit runs no fallback and pushes nothing: every
       ticket not yet landed or ejected is left parked as
       `stopped: attribution refused`, and the report carries the `case` or
       the stderr. Land the boarded tickets that step 7 did not
