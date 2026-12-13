@@ -41,13 +41,17 @@ directly, because a pull request a human merges cannot land inside a window.
 3. **Run `tracker`'s `parked`, and read the park branches:**
 
    ```bash
-   node <plugin-root>/scripts/park-branches.js --repo <checkout> --remote <remote>
+   node <plugin-root>/scripts/park-branches.js --repo <checkout> --remote <remote> [--ticket-key <team-key>]
    ```
 
-   Read the JSON line and the exit code; never list or classify park branches
-   in prose. Exit 0: each entry in `branches` is `open`, which boards, or
-   `landed`, already on the integration branch, which boards nothing, is not
-   counted as landed, and step 12 deletes, reported `landed earlier`. Exit 2
+   On Linear, pass the team key `tracker` resolved for `parked`; the script
+   refuses `no-ticket-key` without it. Read the JSON line and the exit code;
+   never list or classify park branches in prose. Exit 0: each entry in
+   `branches` is `open`, which boards; `landed`, already on the integration
+   branch, which boards nothing, is not counted as landed, and step 12 deletes,
+   reported `landed earlier`; or `id-named`, a name carrying a ticket id, which
+   never boards and is left where it is, reported `id-named` so the operator
+   re-pushes it under a name with no id. Exit 2
    `shallow`: run the `next` it prints and ask again; the merges in step 7 need
    that history too, and the train's worktree shares the clone's objects. Any
    other exit 2, or exit 3 or 64, refuses: stop and report the `case`, or the
@@ -264,12 +268,12 @@ directly, because a pull request a human merges cannot land inside a window.
     `--expect` per branch, naming the commit step 3 printed for it:
 
     ```bash
-    node <plugin-root>/scripts/park-branches.js --repo <checkout> --remote <remote> --expect park/<name>=<commit> …
+    node <plugin-root>/scripts/park-branches.js --repo <checkout> --remote <remote> [--ticket-key <team-key>] --expect park/<name>=<commit> …
     ```
 
     `landed`: delete it, `git push <remote> --delete refs/heads/park/<name>`.
     `moved`: it was pushed to since, keeps its name, and the next train lands
-    the rest. `open`: it never landed, and is left where it is. `gone`: there
+    the rest. `open` or `id-named`: it never landed, and is left where it is. `gone`: there
     is nothing to delete. Any other exit deletes nothing, and the report carries
     its `case` or stderr. Where the delete push fails, delete the ref through the
     forge's API (on GitHub, `gh api -X DELETE
