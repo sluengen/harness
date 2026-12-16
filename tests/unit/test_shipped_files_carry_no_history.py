@@ -50,6 +50,7 @@ EXEMPT_PREFIXES: dict[str, str] = {
     "tests/": "not shipped to a consumer",
     ".claude-plugin/": "plugin manifests",
     ".codex-plugin/": "plugin manifests",
+    ".antigravity-plugin/": "plugin manifests",
 }
 
 #: Path segments exempt wherever they sit, each with its reason.

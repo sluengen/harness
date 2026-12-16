@@ -36,12 +36,13 @@ function failOpen(reason, err) {
   );
 }
 
-let codexRuntime = false;
+let runtime = "claude";
+let protocol;
 
 function readStdin() {
   try {
     const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
-    codexRuntime = Object.prototype.hasOwnProperty.call(input, "turn_id");
+    runtime = protocol.detectRuntime(input);
     return input;
   }
   catch (err) { failOpen("could not parse the hook payload on stdin", err); return null; }
@@ -62,11 +63,18 @@ function isBehind(loaded, published) {
 
 /** The version this session loaded: the manifest one directory above this hook. */
 function loadedVersion(fs, path) {
-  try {
-    const manifest = path.join(__dirname, "..", ".claude-plugin", "plugin.json");
-    return JSON.parse(fs.readFileSync(manifest, "utf8")).version;
+  const candidates = [
+    path.join(__dirname, "..", ".claude-plugin", "plugin.json"),
+    path.join(__dirname, "..", ".antigravity-plugin", "plugin.json"),
+    path.join(__dirname, "..", "plugin.json"),
+  ];
+  for (const manifest of candidates) {
+    try {
+      const version = JSON.parse(fs.readFileSync(manifest, "utf8")).version;
+      if (typeof version === "string" && version.trim()) return version;
+    } catch { /* external: host layout may ship another manifest path */ }
   }
-  catch { return null; }
+  return null;
 }
 
 /**
@@ -138,6 +146,7 @@ async function publishedVersion(url) {
 }
 
 async function main() {
+  protocol = require("./runtime.cjs");
   const input = readStdin();
   if (input === null) return done(null);
 
@@ -167,14 +176,21 @@ async function main() {
 
 /**
  * Deliver the warning, or the host's own empty answer.
- *
- * The model's copy goes inside `hookSpecificOutput`, the position Claude Code
- * honours; `systemMessage` is the line the user sees. The empty case is
- * per host, as for the sibling advisories: Codex's native answer is an empty
- * stdout, Claude Code's a pass-through object.
  */
 function done(additionalContext, systemMessage) {
   if (additionalContext) {
+    if (runtime === "antigravity") {
+      process.stdout.write(JSON.stringify({
+        injectSteps: [
+          {
+            systemMessage: {
+              systemMessage: additionalContext,
+            },
+          },
+        ],
+      }));
+      return;
+    }
     process.stdout.write(JSON.stringify({
       systemMessage,
       hookSpecificOutput: {
@@ -184,18 +200,18 @@ function done(additionalContext, systemMessage) {
     }));
     return;
   }
-  if (codexRuntime) return;
-  process.stdout.write(JSON.stringify({ continue: true }));
+  protocol.passThrough(runtime);
 }
 
 function crashed(err) {
   failOpen("crashed before it could decide", err);
-  if (!codexRuntime) process.stdout.write(JSON.stringify({ continue: true }));
+  if (protocol) protocol.passThrough(runtime);
+  else if (typeof require === "undefined") process.stdout.write('{"continue":true}');
 }
 
 // Every hook wraps main() the same way. main() is async, so a
 // rejection is routed to the same notice as a synchronous throw.
 try { main().catch(crashed); } catch (err) {
   failOpen("crashed before it could decide", err);
-  if (!codexRuntime) process.stdout.write(JSON.stringify({ continue: true }));
+  protocol?.passThrough(runtime);
 }

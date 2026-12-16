@@ -157,7 +157,8 @@ def test_an_unloadable_detector_fails_open_loudly(tmp_path: Path) -> None:
     hooks = tmp_path / "plugin" / "hooks"
     hooks.mkdir(parents=True)
     shutil.copy(HOOK, hooks / "comment-guard.js")
-    shutil.copy(REPO_ROOT / "hooks" / "package.json", hooks / "package.json")
+    for name in ("package.json", "runtime.cjs"):
+        shutil.copy(REPO_ROOT / "hooks" / name, hooks / name)
     proc = _run(_write(tmp_path / "app.js", "// one\n"), hook=hooks / "comment-guard.js")
     assert json.loads(proc.stdout) == {"continue": True}
     assert f"{TAG} fail-open" in proc.stderr

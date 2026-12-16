@@ -26,17 +26,18 @@ function failOpen(reason, err) {
   );
 }
 
-let codexRuntime = false;
+let runtime = "claude";
+let protocol;
 
 /**
- * Parse the hook payload, noting whether Codex sent it.
+ * Parse the hook payload, noting which runtime sent it.
  *
  * @returns {object}
  */
 function readStdin() {
   try {
     const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
-    codexRuntime = Object.prototype.hasOwnProperty.call(input, "turn_id");
+    runtime = protocol.detectRuntime(input);
     return input;
   }
   catch (err) { failOpen("could not parse the hook payload on stdin", err); return {}; }
@@ -135,24 +136,90 @@ function patchPairs(patch, cwd) {
 }
 
 /**
+ * Apply a list of `[before, after]` hunks to `disk` sequentially, returning
+ * whole-file diff when every hunk matches and per-hunk pairs otherwise.
+ *
+ * @param {string} file
+ * @param {string|null} disk
+ * @param {{oldText: string, newText: string, all: boolean}[]} hunks
+ * @returns {{file: string, before: string, after: string}[]}
+ */
+function applyHunkList(file, disk, hunks) {
+  if (!hunks.length) return [];
+  if (disk === null) {
+    return hunks.map((h) => ({ file, before: h.oldText, after: h.newText }));
+  }
+  let cur = disk;
+  const fallback = [];
+  for (const h of hunks) {
+    const next = afterEdit(cur, h.oldText, h.newText, h.all);
+    if (next === null) fallback.push({ file, before: h.oldText, after: h.newText });
+    else cur = next;
+  }
+  if (fallback.length) return fallback;
+  return cur === disk ? [] : [{ file, before: disk, after: cur }];
+}
+
+/**
  * The before and after texts this tool call would produce.
  *
  * @param {object} input
  * @returns {{file: string, before: string, after: string}[]}
  */
 function pairsFor(input) {
-  const ti = input.tool_input || {};
+  const { tool, args } = protocol.toolCall(input);
   const cwd = input.cwd || process.cwd();
-  if (input.tool_name === "apply_patch") return patchPairs(ti.command || "", cwd);
-  const file = String(ti.file_path || "");
+  if (tool === "apply_patch") return patchPairs(args.command || "", cwd);
+  const file = String(args.file_path || args.Path || args.TargetFile || "");
   if (!file) return [];
   const disk = readText(require("path").resolve(cwd, file));
-  if (input.tool_name === "Write") {
-    return typeof ti.content === "string" ? [{ file, before: disk || "", after: ti.content }] : [];
+  if (tool === "Write") {
+    return typeof args.content === "string" ? [{ file, before: disk || "", after: args.content }] : [];
   }
-  const oldText = String(ti.old_string || "");
-  const newText = String(ti.new_string || "");
-  const applied = disk === null ? null : afterEdit(disk, oldText, newText, ti.replace_all === true);
+  if (tool === "write_file") {
+    if (typeof args.Content !== "string") return [];
+    const after = args.Append === true && disk !== null ? disk + args.Content : args.Content;
+    return [{ file, before: disk || "", after }];
+  }
+  if (tool === "write_to_file") {
+    return typeof args.CodeContent === "string" ? [{ file, before: disk || "", after: args.CodeContent }] : [];
+  }
+  if (tool === "edit_file") {
+    const hunks = Array.isArray(args.Edits) && args.Edits.length
+      ? args.Edits.map((e) => ({
+          oldText: String((e && e.Target) || ""),
+          newText: String((e && e.Replacement) || ""),
+          all: true,
+        }))
+      : [{
+          oldText: String(args.Target || ""),
+          newText: String(args.Replacement || ""),
+          all: true,
+        }];
+    return applyHunkList(file, disk, hunks);
+  }
+  if (tool === "multi_replace_file_content") {
+    const chunks = Array.isArray(args.ReplacementChunks) ? args.ReplacementChunks : [];
+    return applyHunkList(
+      file,
+      disk,
+      chunks.map((c) => ({
+        oldText: String((c && c.TargetContent) || ""),
+        newText: String((c && c.ReplacementContent) || ""),
+        all: false,
+      }))
+    );
+  }
+  if (tool === "replace_file_content") {
+    return applyHunkList(file, disk, [{
+      oldText: String(args.TargetContent || ""),
+      newText: String(args.ReplacementContent || ""),
+      all: args.AllowMultiple === true,
+    }]);
+  }
+  const oldText = String(args.old_string || "");
+  const newText = String(args.new_string || "");
+  const applied = disk === null ? null : afterEdit(disk, oldText, newText, args.replace_all === true);
   if (applied === null) return [{ file, before: oldText, after: newText }];
   return [{ file, before: disk, after: applied }];
 }
@@ -177,49 +244,41 @@ function shown(file, cwd) {
  * Decide, and deliver the advisory or the host's empty answer.
  */
 function main() {
+  protocol = require("./runtime.cjs");
   const input = readStdin();
-  const tool = input.tool_name || "";
-  if (tool !== "Write" && tool !== "Edit" && tool !== "apply_patch") return done(null, codexRuntime);
+  const { tool } = protocol.toolCall(input);
+  if (
+    tool !== "Write" &&
+    tool !== "Edit" &&
+    tool !== "apply_patch" &&
+    tool !== "write_file" &&
+    tool !== "edit_file" &&
+    tool !== "write_to_file" &&
+    tool !== "replace_file_content" &&
+    tool !== "multi_replace_file_content"
+  ) {
+    return protocol.advisory(null, runtime);
+  }
   const detector = loadDetector();
-  if (!detector) return done(null, codexRuntime);
+  if (!detector) return protocol.advisory(null, runtime);
   const cwd = input.cwd || process.cwd();
   const places = [];
   for (const pair of pairsFor(input)) {
     const found = detector.addedComments(pair.file, pair.before, pair.after) || [];
     for (const f of found) places.push(`${shown(pair.file, cwd)}:${f.line}`);
   }
-  if (!places.length) return done(null, codexRuntime);
+  if (!places.length) return protocol.advisory(null, runtime);
   const listed = places.slice(0, 5).join(", ") + (places.length > 5 ? `, and ${places.length - 5} more` : "");
-  done(
+  protocol.advisory(
     `[COMMENT-GUARD] This edit adds ${places.length} comment(s) outside the keep-list: ${listed}. ` +
     "A comment stays only as a doc comment on a public interface, a tool directive, licence text, " +
     `or behaviour forced from outside the repo. ${detector.FIXES} Advisory only: the edit goes ahead.`,
-    codexRuntime
+    runtime
   );
-}
-
-/**
- * Deliver the advisory inside `hookSpecificOutput` for both hosts; when there
- * is none, Claude Code gets a pass-through object and Codex an empty stdout.
- *
- * @param {string|null} additionalContext
- * @param {boolean} codex
- */
-function done(additionalContext, codex) {
-  if (additionalContext) {
-    process.stdout.write(JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: "PreToolUse",
-        additionalContext,
-      },
-    }));
-    return;
-  }
-  if (codex) return;
-  process.stdout.write(JSON.stringify({ continue: true }));
 }
 
 try { main(); } catch (err) {
   failOpen("crashed before it could decide", err);
-  if (!codexRuntime) process.stdout.write(JSON.stringify({ continue: true }));
+  if (protocol) protocol.passThrough(runtime);
+  else if (typeof require === "undefined") process.stdout.write('{"continue":true}');
 }

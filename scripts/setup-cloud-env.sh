@@ -1,19 +1,4 @@
 #!/usr/bin/env bash
-# Cloud environment bootstrap — provisions a bare checkout so it can run
-# /build and /routine immediately: uv, a 3.11 interpreter, the dev toolchain,
-# node, jq, and gh. Version-controlled, so a change here reaches every
-# environment the next time it provisions, with no out-of-band configuration
-# to keep in sync. Idempotent — safe to re-run against an already-provisioned
-# host, including this one.
-#
-# Runs automatically in a remote/cloud session via the SessionStart hook in
-# .claude/settings.json (scripts/session-start-bootstrap.sh gates it on
-# CLAUDE_CODE_REMOTE). This script itself carries no such gate — it always
-# runs when invoked directly, so it stays usable for manual provisioning or
-# testing:
-#
-#   bash scripts/setup-cloud-env.sh
-#
 # Deliberately not `set -e`: a missing optional tool (gh, node) should not
 # abort before the rest of the report prints. Failures are tracked in
 # `status` and surfaced as a nonzero exit at the end instead.

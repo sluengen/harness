@@ -53,7 +53,7 @@ def _plugin_root(tmp_path: Path, loaded: str) -> Path:
     root = tmp_path / "plugin"
     (root / "hooks").mkdir(parents=True)
     (root / ".claude-plugin").mkdir()
-    for name in (HOOK, "package.json"):
+    for name in (HOOK, "package.json", "runtime.cjs"):
         shutil.copy(REPO_ROOT / "hooks" / name, root / "hooks" / name)
     (root / ".claude-plugin" / "plugin.json").write_text(
         json.dumps({"name": "harness", "version": loaded}) + "\n", encoding="utf-8"
@@ -362,3 +362,31 @@ def test_the_manifest_registers_the_hook_under_session_start() -> None:
     groups = json.loads(staged)["hooks"].get("SessionStart") or []
     commands = [entry["command"] for group in groups for entry in group["hooks"]]
     assert f"node ${{CLAUDE_PLUGIN_ROOT}}/hooks/{HOOK}" in commands, commands
+
+
+def test_antigravity_session_start_delivers_inject_steps_and_empty_pass_through(
+    tmp_path: Path, serve
+) -> None:
+    root = tmp_path / "agy-plugin"
+    (root / "hooks").mkdir(parents=True)
+    (root / ".antigravity-plugin").mkdir()
+    for name in (HOOK, "package.json", "runtime.cjs"):
+        shutil.copy(REPO_ROOT / "hooks" / name, root / "hooks" / name)
+    (root / ".antigravity-plugin" / "plugin.json").write_text(
+        json.dumps({"name": "harness", "version": "20.0.0"}) + "\n", encoding="utf-8"
+    )
+    payload = {"conversationId": "conv-agy", "hookEventName": "SessionStart", "cwd": str(root)}
+
+    behind_server = serve(_published("21.3.0"))
+    behind_proc, _ = _run(root, behind_server.url, payload=payload)
+    assert behind_proc.returncode == 0, behind_proc.stderr
+    behind_out = json.loads(behind_proc.stdout)
+    steps = behind_out.get("injectSteps")
+    assert isinstance(steps, list) and len(steps) == 1
+    msg = steps[0]["systemMessage"]["systemMessage"]
+    assert "20.0.0" in msg and "21.3.0" in msg
+
+    current_server = serve(_published("20.0.0"))
+    current_proc, _ = _run(root, current_server.url, payload=payload)
+    assert current_proc.returncode == 0, current_proc.stderr
+    assert json.loads(current_proc.stdout) == {}

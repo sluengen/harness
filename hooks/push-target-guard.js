@@ -1,51 +1,11 @@
 #!/usr/bin/env node
 /**
- * Push-target advisory (PreToolUse: Bash).
- *
- * Warns when a `git push` names a branch this repository declared under
- * `branches:` in `harness.yaml`, and lets it through. Advisory only — it has no
- * refusal to reach.
- *
- * **Why it warns rather than refuses.** A plugin-shipped executable never reads
- * a verdict — whether a gate passed, a review happened, a tree was certified —
- * because finding a verdict is step one of a chain that ends in a marker to
- * mint, a tree to resolve and a parser in every hook that checks it. And a push
- * aimed at the wrong branch is neither unrecoverable nor silent: the operator
- * sees the push in the transcript, and the integration branch is revertible at
- * this repo's stage. So what a guard here is *for* is a warning.
- *
- * The asymmetry is the whole reason: **a refusal must not be bypassable and
- * therefore grows a parser** — deciding a push target from a raw command string
- * reliably needs a POSIX shell lexer. **An advisory tolerates false negatives
- * and stays small.**
- *
- * **The false negatives, named rather than discovered.** Each costs one
- * un-warned push, which the operator still sees:
- *
- *   - `git push` with no refspec — the target comes from upstream tracking
- *     configuration, not from the command line, so there is nothing here to read.
- *   - A push inside a command substitution, a heredoc, or behind a shell
- *     variable — this reads tokens, it does not evaluate them.
- *   - `git -C <elsewhere> push` — the declaration read is this working
- *     directory's, so a push aimed at another repository is compared against the
- *     wrong `harness.yaml`. It warns or stays silent on the wrong basis; either
- *     way it refuses nothing.
- *
- * **What it reads**, in full: the intercepted tool call, the
- * working directory git resolves for it, and the branch names `harness.yaml`
- * declares. No marker, no ref state, no verdict.
+ * PreToolUse advisory for a git push to a branch declared in harness.yaml.
+ * Reads explicit refspecs against the current checkout's configuration.
+ * Lets the push through.
  */
 "use strict";
 
-//: The names assumed protected when a repository declares no `branches:` at all.
-//: Kept from the refusing guard, and still exported, for a coupling rather than
-//: for conservatism: ``workflow-guard.js`` hardcodes the same vocabulary — the
-//: two answer the same question about a branch name, and answering it
-//: differently is how ``staging`` became a branch you could edit source on
-//: directly and could not push to. It cannot import this set (that would give
-//: the advisory hooks a sibling dependency the bundle keeps to exactly one), so
-//: ``test_workflow_guard_hook`` derives its corpus from this export instead:
-//: adding a name here is what makes that hook's list red.
 const FALLBACK_PROTECTED = [
   "main",
   "master",
@@ -75,12 +35,13 @@ function failOpen(reason, err) {
   );
 }
 
-let codexRuntime = false;
+let runtime = "claude";
+let protocol;
 
 function readStdin() {
   try {
     const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
-    codexRuntime = Object.prototype.hasOwnProperty.call(input, "turn_id");
+    runtime = protocol.detectRuntime(input);
     return input;
   }
   catch (err) { failOpen("could not parse the hook payload on stdin", err); return {}; }
@@ -161,58 +122,31 @@ function targets(command) {
 }
 
 function main() {
+  protocol = require("./runtime.cjs");
   const input = readStdin();
-  const codex = codexRuntime;
-  if ((input.tool_name || "") !== "Bash") return done(null, codex);
+  const rt = runtime;
+  const { tool, args } = protocol.toolCall(input);
+  if (tool !== "Bash" && tool !== "run_command") return protocol.advisory(null, rt);
 
-  const command = (input.tool_input || {}).command;
-  if (!command) return done(null, codex);
+  const command = tool === "run_command" ? args.CommandLine : args.command;
+  if (!command) return protocol.advisory(null, rt);
 
   const named = targets(command);
-  if (!named.length) return done(null, codex);
+  if (!named.length) return protocol.advisory(null, rt);
 
   // Resolved once, after a push target is in hand: a repository probe and a
   // config read on every Bash call would be a cost this hook has no reason to
   // spend, and the answer cannot change between operands.
   const declared = declaredBranches(toplevel(input.cwd || process.cwd()));
   const hit = named.find((name) => declared.includes(name));
-  if (!hit) return done(null, codex);
+  if (!hit) return protocol.advisory(null, rt);
 
-  done(
+  protocol.advisory(
     `[PUSH-TARGET-GUARD] This pushes to '${hit}', a branch this repo declares under ` +
     `'branches:'. Land there only with the gate run and read over this tree and the ` +
     `review passed on it (spine law 3). Carry on if that is where this belongs.`,
-    codex
+    rt
   );
-}
-
-/**
- * Deliver the advisory, or the host's own empty answer.
- *
- * The warning goes inside `hookSpecificOutput` for **both** hosts. That is the
- * only position Claude Code honours on a `PreToolUse` hook, and it is where
- * `test-lock-guard.js` — the one hook in this bundle measured to reach a live
- * session — writes its refusal. A top-level `additionalContext` is one Claude
- * Code computes a warning into and then discards, so an advisory written there
- * is dead on that host.
- *
- * Only the empty case is per host, and it has to be: Codex's native contract is
- * an empty stdout, while Claude Code wants a pass-through object rather than
- * silence. `continue` is absent from the warning because it defaults to true,
- * which keeps one warning shape rather than two.
- */
-function done(additionalContext, codex) {
-  if (additionalContext) {
-    process.stdout.write(JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: "PreToolUse",
-        additionalContext,
-      },
-    }));
-    return;
-  }
-  if (codex) return;
-  process.stdout.write(JSON.stringify({ continue: true }));
 }
 
 // The `require.main === module` guard is what lets a test import this file to
@@ -227,7 +161,7 @@ if (require.main === module) {
     // The hook could not run, so it has no opinion. Pass through, but loudly —
     // a disarmed guard must not look like a clean pass.
     failOpen("crashed before it could decide", err);
-    if (!codexRuntime) process.stdout.write(JSON.stringify({ continue: true }));
+    protocol?.passThrough(runtime);
   }
 }
 

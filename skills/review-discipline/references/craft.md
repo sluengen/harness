@@ -28,7 +28,7 @@ checks stay in the diff-shape checks.
 
 ## Contents
 
-Fifty-odd entries in six families. Read the family the diff touches rather than the file — each entry is a defect class that reads as green, named so a reviewer can match it against a diff.
+Read the family the diff touches.
 
 **[Vacuity — the test that cannot fail](#vacuity-the-test-that-cannot-fail)**
 
@@ -49,17 +49,7 @@ Fifty-odd entries in six families. Read the family the diff touches rather than 
 - [A question answered over a simplified graph measures the topology](#a-question-answered-over-a-simplified-graph-measures-the-topology)
 - [A regenerated reference measures the generator, not the tree](#a-regenerated-reference-measures-the-generator-not-the-tree)
 
-**[Retired prose predicates and text guards](#retired-prose-predicates-and-text-guards)**
-
-- [A blacklist inversion sweep fails open on an appended grant](#a-blacklist-inversion-sweep-fails-open-on-an-appended-grant)
-- [The negation window assumes a false converse](#the-negation-window-assumes-a-false-converse)
-- [A containment window whose subject carries its own negation has no polarity](#a-containment-window-whose-subject-carries-its-own-negation-has-no-polarity)
-- [The text unit is part of the predicate](#the-text-unit-is-part-of-the-predicate)
 - [A paired delimiter can be counterfeited by prose that mentions it](#a-paired-delimiter-can-be-counterfeited-by-prose-that-mentions-it)
-- [A paraphrase tuple drawn from the sweep's own alternation measures itself](#a-paraphrase-tuple-drawn-from-the-sweeps-own-alternation-measures-itself)
-- [Mutate the rule into its opposite, not only out of existence](#mutate-the-rule-into-its-opposite-not-only-out-of-existence)
-- [Every prose obligation needs a pair with separate exclusive killers](#every-prose-obligation-needs-a-pair-with-separate-exclusive-killers)
-- [Write the rule, then run its own guard over it](#write-the-rule-then-run-its-own-guard-over-it)
 
 **[Deletion, retirement, and re-homing](#deletion-retirement-and-re-homing)**
 
@@ -375,170 +365,20 @@ Its sibling above is *A question answered over a simplified graph measures the
 topology*, where the environment shapes the **question**. Here the question is
 fine and the environment supplies one of the **operands**.
 
-## Retired prose predicates and text guards
-
-A predicate or wording guard is not evidence of what prose means. Do not add or
-repair one. The cases below show why: changing a pattern cannot make a semantic
-claim mechanically decidable. Review or use the
-guidance directly instead. Structural artifact checks remain covered by the
-other families in this reference.
-
-### A blacklist inversion sweep fails open on an appended grant
-
-A sweep that looks for a forbidden wording catches a *rewritten* rule and misses
-an *appended* one, because the original phrasing it keys on is still sitting
-there untouched.
-
-**Falsifying example.** A guard checked that a document's prohibition was still
-present and that no permissive verb appeared near it. Appending a fresh sentence
-granting the exception left the original prohibition intact, so the presence half
-still fired and the sweep stayed green. Measured, five of six naturally written
-grant wordings survived the blacklist. The fail-closed shape is the inverse: a
-whitelist of permitted verbs plus a sweep that requires the negation, so a new
-sentence has to *earn* its way past rather than merely avoid a listed word.
-
-### The negation window assumes a false converse
-
-"A negation within N words of the verb" asserts that a nearby negation governs
-the verb. It does not.
-
-**Falsifying example.** An intervening modal, or a blocking verb — `preclude`,
-`prevent`, `forbid`, `bar`, `rule out` — sits inside the window and flips the
-polarity of the clause while both the presence predicate and the inversion sweep
-read green in the same direction at once. Bound the window, pin the bound in a
-test, and write a control for each blocking verb; an unbounded window lets one
-`not` silence every claim after it.
-
-### A containment window whose subject carries its own negation has no polarity
-
-Co-occurrence within a clause proves direction only while the clause is
-otherwise free of negation. When the sentence being guarded legitimately carries
-its own *never*, that negation is spent on a neighbouring verb and the window
-measures nothing.
-
-**Falsifying example.** A term co-occurrence guard that passed on the inverted
-rule was converted to anchor a verdict token to the phrase it governs, asserting
-that the verdict and its subject appear in one clause. The conversion was
-mutated, the mutation killed, and the fix was believed. But the guarded sentence
-already read *never amended on the ticket*: the clause's one negation belongs to
-a different verb, so containment had no direction left to measure. Inserting a
-single word — *is **not** a Stage 1 FAIL* — inverted the rule with both anchors
-intact and the suite green. It survived in the very module the governing decision
-had named as its worked example of the inversion-passes class, which is how
-thoroughly a killed mutation can certify the wrong assertion.
-
-Widening the window makes this worse, not better: more text means more legitimate
-negations to be spent elsewhere. The fix is a second assertion carrying its own
-exclusive killer — no negation within N words *before* the verdict token — so the
-polarity claim is made where polarity is decided instead of inferred from
-proximity, and a benign reword is kept as a control that survives, buying
-direction without buying back brittleness. Its neighbour above,
-*The negation window assumes a false converse*, is the guard that asserts a
-negation and misattributes the one it finds; this one asserts no negation at all,
-over a clause whose own negation correctly governs a neighbouring verb.
-
-The same defect reaches a sentence naming two verbs, where a bare negation
-alternation attaches to whichever is convenient: *hardcode it here, and never
-resolve it at runtime* keeps every anchored term and every negation while stating
-the exact drift the rule forbids. Bind the negation to the verb it must govern.
-
-### The text unit is part of the predicate
-
-A sentence-scoped and a paragraph-scoped sweep compute opposite booleans over the
-same negation. Choose the unit deliberately and pin it.
-
-**Falsifying example.** Two of them. A splitter that never fires when a sentence
-ends inside emphasis merged a rule with everything after it, so a single `Never`
-shielded the whole merged span. Separately, a bad split made a document's entire
-decisions index parse as one 2,677-character "sentence", letting one `superseded`
-excuse the whole span — the sweep reported zero offenders while live. Feed the
-controls **synthetic** text spliced into the real document, not a standalone
-clean sentence: a control that cannot fail for the reason the real assertion
-fails is not a control.
-
 ### A paired delimiter can be counterfeited by prose that mentions it
 
-A guard that strips or scopes the region between paired delimiters will open one
-on a *mention* of the delimiter in ordinary prose. Anchor the opener to where the
-syntax actually admits it, and splice-prove the interior is still reachable.
-
-**Falsifying example.** A sweep for ticket-shaped identifiers stripped fenced
-code before reading a document, because the character it keys on is live syntax
-inside code and not in a sentence. The strip used the obvious pattern: the fence
-marker, a lazy body, the fence marker again. A live guidance file carried a
-sentence *mentioning* a fence mid-clause; that mention was read as an opener, and
-the strip swallowed 1,355 characters of real prose through to the next genuine
-fence, mis-pairing every fence after it. Nothing errored. The scanned corpus
-simply got shorter, so the sweep reported zero offenders over text it never
-opened, and the guard read green. It surfaced only under three splices: a shape
-the predicate was **known** to catch died at one offset, the shape under test
-survived at that same offset, and the same shape under test died earlier in the
-same file — one conclusion, that the region between the two deaths was
-invisible. The remedy is to anchor the opener to line start with indent
-tolerance; Python's `re` needs each lookbehind branch fixed-width, so
-`(?<![^\n])` rather than `(?<=^|\n)`. It generalises past fences to every paired
-delimiter a text guard strips or scopes — HTML and JSX comment markers, a
-front-matter rule, a heredoc terminator, a BEGIN/END block — and documentation
-*about* a syntax is the structurally most exposed corpus for it, because prose
-there reliably carries that syntax's delimiters as its subject matter. This is
-the neighbour of *The text unit is part of the predicate*, not an instance of it:
-that entry is a splitter reading too much as one unit, remedied by choosing the
-unit deliberately and pinning it; this one is the corpus silently shrinking
-before any unit is chosen, remedied by anchoring the delimiter and proving by
-splice that the interior is reachable. A guard can have both defects at once, and
-each remedy leaves the other standing.
-
-### A paraphrase tuple drawn from the sweep's own alternation measures itself
-
-A tuple of paraphrases lifted from the sweep's own release alternation measures
-coverage of itself, not robustness against wording nobody has thought of yet.
-
-**Falsifying example.** Measured against independently written permissions, a
-full-page sweep caught 6 of 10; the escapes released in an adjective or a
-comparative rather than in an enumerated verb — "one image of the entire page is
-preferable to slices", "a short page may be captured whole", "prefer a single
-full-page image where the surface fits". A report-line sweep caught 0 of 6 — "at
-the reviewer's judgment", "recommended but not mandatory", "where it adds value",
-"skip … for a docs-only diff", "encouraged", "nothing requires …". Record the
-count and the wordings together: a count with a short list beside it invites the
-reader to treat the list as the whole escape set, which is the same
-self-agreement one level up. Such a tuple is a floor against degrading to
-a single-wording check and nothing more; never report it as evidence of
-paraphrase completeness, which is the change agreeing with itself in a new place.
-The honest disposition is to record the measured escapes **at their size** next
-to the predicate. Widening the alternation is not the fix: a blacklist has no
-completion condition, and each widening risks flagging the rule it protects.
-
-### Mutate the rule into its opposite, not only out of existence
-
-Deleting a sentence proves a guard sees the sentence. Inverting it proves the
-guard sees what the sentence *says*.
-
-**Falsifying example.** A substring guard over a prohibition was killed by
-removing the sentence and survived rewriting `must never` to `may`, and survived
-`every` becoming `some`. A substring guard over prose is blind to polarity and to
-quantifier; both mutations belong in the table.
+Parse a structural delimiter in context. A Markdown fence closes only with the
+same marker character and a run at least as long as the opener. A triple-backtick example
+inside a four-backtick fence must stay inside. Probe both the real delimiter
+and a mention that resembles it.
 
 ### Every prose obligation needs a pair with separate exclusive killers
 
-Presence and inversion are two conditions, and two conditions that die to the
-same edit hide each other.
+For structural checks with independent obligations, probe each failure in
+isolation. A shared failing example can hide a missing assertion.
 
-**Falsifying example.** Deleting the rule kills the presence assertion alone; a
-permissive splice that leaves the rule in place kills the inversion sweep alone.
-Written as one combined assertion, either mutation reports a kill and the other
-half is never exercised. Write them as separate assertions, then prove each has a
-mutation that kills it and leaves the other green.
-
-### Write the rule, then run its own guard over it
-
-A rule's own wording can register as an offender against its own predicate.
-
-**Falsifying example.** A guard banning a phrase carried the phrase in its own
-scanned scope and flagged itself — but only once the file was committed, because
-the sweep reads the tracked tree. The same trap works in reverse: a rule written
-to forbid a permissive verb used that verb to describe what it forbids. Run the
-new predicate over the new prose before handing off, and stage the file first.
+Review prose for meaning. Reserve text guards for mechanically decidable
+properties such as literal citations, generated ranges and tracked paths.
 
 ## Deletion, retirement, and re-homing
 

@@ -82,8 +82,6 @@ function config() {
   return require(path.join(__dirname, "harness-config.js"));
 }
 
-// --- the declaration ----------------------------------------------------------
-
 function count(values, key) {
   const raw = values[key];
   if (!/^\d+$/.test(raw)) throw new Invalid(key, raw, "must be a non-negative whole number");
@@ -116,8 +114,6 @@ function validate(values) {
   }
   return cadence;
 }
-
-// --- the clock ----------------------------------------------------------------
 
 function formatter(zone) {
   return new Intl.DateTimeFormat("en-US", {
@@ -199,8 +195,6 @@ function render(fmt, ms) {
     `${two(w.second)}${sign}${two(Math.floor(abs / 60))}:${two(abs % 60)}`;
 }
 
-// --- the answer ---------------------------------------------------------------
-
 function answer(cadence, run, now, fired) {
   const fmt = formatter(cadence.zone);
   // A pitch divides a day, so the slot and the next fire both lie within two
@@ -218,8 +212,6 @@ function answer(cadence, run, now, fired) {
     payload: { case: state, run, now: at(now), fired: at(slot), closes: at(closes) },
   };
 }
-
-// --- the command --------------------------------------------------------------
 
 function instant(flag, text) {
   const ms = INSTANT.test(text) ? Date.parse(text) : NaN;

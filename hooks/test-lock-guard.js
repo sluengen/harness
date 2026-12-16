@@ -1,40 +1,9 @@
 #!/usr/bin/env node
 /**
- * Test-lock guard (PreToolUse: Write|Edit, and Codex's apply_patch).
- *
- * Holds spine law 7 — *do not edit a test while implementing against it; the
- * fix lane may add one, never change one* — for the window a build declares by
- * writing `tests_locked: true` into `.harness/run.json`. Instruction alone is
- * measured not to hold law 7 (over 79% of observed agent cheating is editing the
- * test directly), so P1's lowest-rung rule buys a refusal here.
- *
- * **Scope, stated rather than implied.** This matcher sees `Write`, `Edit` and
- * `apply_patch`. A test rewritten through `Bash` — `sed -i`, a heredoc, `git
- * checkout -- tests/` — is not seen, and extending to `Bash` would mean parsing
- * arbitrary shell, which takes a full shell lexer and still refuses on
- * ambiguity. The hook raises the cost of the cheapest and most common cheat;
- * what stands behind it is the reviewer's explicit item per test-file diff and
- * the declared gate. Whatever a repository runs server-side is its own and is
- * not claimed here.
- *
- * **A move or a rename is an edit**, and it reaches here as whatever path the
- * tool names: `Write` names the destination, and an `apply_patch` header naming
- * a governed path under `Add`, `Update` or `Delete` is refused like any other
- * edit to it. A rename through `Bash` is invisible for the reason above, and
- * `specs/harness-assumptions.md` records that gap with the test that would
- * retire it.
- *
- * **Past `engineering`'s 300-line soft limit, deliberately.** The length is the
- * declared-roots-times-declared-globs predicate and the reasons each half of it
- * refuses what it refuses, which is the part a reader needs most in a file that
- * blocks work.
- *
- * **The refusal is a speed bump with a recorded escape, by design.** Releasing
- * the lock is one edit to a gitignored file — and that edit is exactly what
- * makes the bypass deliberate and reviewable instead of silent.
- *
- * **It never reads `stage`.** The run's stage vocabulary grows (T3 adds landing
- * stages); what this hook denies must not move when it does.
+ * PreToolUse test lock for Write, Edit and apply_patch.
+ * Reads tests_locked and lane from .harness/run.json for the edited file.
+ * An active lock covers governed paths in add, update and delete patches.
+ * The fix lane permits test paths absent at base_commit.
  */
 "use strict";
 
@@ -54,12 +23,13 @@ const LANES = { fix: "fix", change: "change", feature: "feature" };
 //: version is treated as unreadable rather than guessed at.
 const SUPPORTED_VERSION = 1;
 
-let codexRuntime = false;
+let runtime = "claude";
+let protocol;
 
 function readStdin() {
   try {
     const input = JSON.parse(fs.readFileSync(0, "utf8"));
-    codexRuntime = Object.prototype.hasOwnProperty.call(input, "turn_id");
+    runtime = protocol.detectRuntime(input);
     return input;
   } catch (err) {
     failOpen("could not read its stdin payload", err);
@@ -95,16 +65,23 @@ function git(dir, args) {
   }
 }
 
-/** Every path this call would write, from either host's payload shape. */
+/** Every path this call would write, from Claude, Codex, or Antigravity payloads. */
 function editedPaths(input) {
-  const tool = input.tool_name || "";
-  const ti = input.tool_input || {};
-  if (tool === "Write" || tool === "Edit") return ti.file_path ? [ti.file_path] : [];
-  if (tool !== "apply_patch" || typeof ti.command !== "string") return [];
+  const { tool, args } = protocol.toolCall(input);
+  if (tool === "Write" || tool === "Edit") return args.file_path ? [args.file_path] : [];
+  if (tool === "write_file" || tool === "edit_file") return args.Path ? [args.Path] : [];
+  if (
+    tool === "write_to_file" ||
+    tool === "replace_file_content" ||
+    tool === "multi_replace_file_content"
+  ) {
+    return args.TargetFile ? [args.TargetFile] : [];
+  }
+  if (tool !== "apply_patch" || typeof args.command !== "string") return [];
   // The header enumerates the paths; git, never the header, decides whether
   // each one already exists.
   return Array.from(
-    ti.command.matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm),
+    args.command.matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm),
     (match) => match[1]
   );
 }
@@ -343,8 +320,19 @@ function refusal(rel) {
 
 /** The path this call must be refused for, or null to allow it. */
 function verdict(input) {
-  const tool = input.tool_name || "";
-  if (tool !== "Write" && tool !== "Edit" && tool !== "apply_patch") return null;
+  const { tool } = protocol.toolCall(input);
+  if (
+    tool !== "Write" &&
+    tool !== "Edit" &&
+    tool !== "apply_patch" &&
+    tool !== "write_file" &&
+    tool !== "edit_file" &&
+    tool !== "write_to_file" &&
+    tool !== "replace_file_content" &&
+    tool !== "multi_replace_file_content"
+  ) {
+    return null;
+  }
 
   const files = editedPaths(input);
   if (!files.length) return null;
@@ -390,6 +378,7 @@ function verdict(input) {
 }
 
 function main() {
+  protocol = require("./runtime.cjs");
   const input = readStdin();
   if (input === null) return done(null);
   const rel = verdict(input);
@@ -398,6 +387,15 @@ function main() {
 
 function done(rel) {
   if (rel !== null) {
+    if (runtime === "antigravity") {
+      process.stdout.write(
+        JSON.stringify({
+          decision: "deny",
+          reason: `${TAG} ${refusal(rel)}`,
+        })
+      );
+      return;
+    }
     process.stdout.write(
       JSON.stringify({
         hookSpecificOutput: {
@@ -410,8 +408,7 @@ function done(rel) {
     return;
   }
   // Defer to the normal permission flow — do NOT pre-approve.
-  if (codexRuntime) return;
-  process.stdout.write(JSON.stringify({ continue: true }));
+  protocol.passThrough(runtime);
 }
 
 /**
@@ -432,6 +429,6 @@ module.exports = { declaration, governs, SUPPORTED_VERSION };
 if (require.main === module) {
   try { main(); } catch (err) {
     failOpen("crashed before it could decide", err);
-    if (!codexRuntime) process.stdout.write(JSON.stringify({ continue: true }));
+    protocol?.passThrough(runtime);
   }
 }

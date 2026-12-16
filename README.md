@@ -2,7 +2,7 @@
 
 **Ticket to merged, run by agents.**
 
-A Claude Code and Codex plugin that runs your repo's delivery loop with agents:
+A Claude Code, Codex, and Antigravity plugin that runs your repo's delivery loop with agents:
 ticket to spec, test-first build, independent review, gated merge — on demand or
 unattended. Built on Lean principles.
 
@@ -120,7 +120,7 @@ none` the process degrades to specs and session reports.
 | `assess` | Periodic whole-system health assessment — `code`, `architecture` or `process` |
 | `hydrate` | Bring a repo into the process, first time or after a plugin update |
 
-In Claude Code each runs as `/harness:<name>`. In Codex, ask for it by name.
+In Claude Code each runs as `/harness:<name>`. In Codex and Antigravity, ask for it by name (or run `/<name>` in Antigravity).
 `capture`, `propose` and `hydrate` are yours to trigger; the other six can also
 be driven by the model, because `routine` drives `build` and `promote`, `build`
 drives `review`, and `assess` drives `drain`.
@@ -143,9 +143,17 @@ codex plugin marketplace add sluengen/harness
 codex plugin add harness@harness
 ```
 
+**Antigravity** — install locally via `agy` or link/clone into Antigravity's plugin directory:
+
+```bash
+agy plugin install /path/to/harness
+# or link/clone into ~/.gemini/config/plugins/harness (global) or .agents/plugins/harness (workspace)
+```
+
 Then, in the repo you want to run the process in, hydrate it from inside a
-session: type `/harness:hydrate` in Claude Code, or ask Codex to hydrate Harness.
-Both hosts read the same workflow.
+session: type `/harness:hydrate` in Claude Code, run `/hydrate` in Antigravity,
+or ask Codex/Antigravity to hydrate Harness. All three hosts read the same
+workflow.
 
 ### What hydration writes
 
