@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import shlex
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
+from tests._gitutil import indexed_text
 from tests.unit._prose import REPO_ROOT
 
 HOOKS = REPO_ROOT / "hooks"
@@ -211,18 +214,28 @@ def test_workflow_guard_warns_on_shared_branch_edit_file(tmp_path: Path) -> None
     assert "[WORKFLOW-GUARD]" in out["reason"]
 
 
-def test_comment_guard_scans_antigravity_edit_file_edits_array(tmp_path: Path) -> None:
+def test_registered_comment_guard_warns_on_antigravity_edit_file(tmp_path: Path) -> None:
+    tool = "edit_file"
+    manifest = json.loads(indexed_text("hooks.json"))
+    groups = manifest["harness-comment-guard"]["PreToolUse"]
+    commands = [
+        handler["command"]
+        for group in groups
+        if re.fullmatch(group["matcher"], tool)
+        for handler in group["hooks"]
+    ]
+    assert len(commands) == 1, f"expected one comment hook for {tool}: {commands}"
+    node, script = shlex.split(commands[0])
+    assert node == "node" and Path(script).parent == Path("hooks")
+
     target = tmp_path / "app.py"
     target.write_text("a = 1  # unit: metres\nb = 2\n", encoding="utf-8")
 
     proc = _run(
-        "comment-guard.js",
+        Path(script).name,
         _agy_pretool(
-            "edit_file",
-            {
-                "Path": str(target),
-                "Edits": [{"Target": "b = 2", "Replacement": "b = 3  # explains b"}],
-            },
+            tool,
+            {"Path": str(target), "Target": "b = 2", "Replacement": "b = 3  # explains b"},
             cwd=tmp_path,
         ),
         cwd=tmp_path,
@@ -262,6 +275,25 @@ def test_push_target_guard_reads_antigravity_run_command(tmp_path: Path) -> None
     assert json.loads(clean.stdout) == {}
 
 
+def test_test_lock_reports_missing_runtime_and_fails_open(tmp_path: Path) -> None:
+    hook = tmp_path / "test-lock-guard.js"
+    shutil.copy(HOOKS / hook.name, hook)
+    payload = _agy_pretool("edit_file", {"Path": str(tmp_path / "test_x.py")}, cwd=tmp_path)
+
+    proc = subprocess.run(
+        [_node(), str(hook)],
+        input=json.dumps(payload),
+        text=True,
+        capture_output=True,
+        cwd=tmp_path,
+        timeout=30,
+    )
+
+    assert proc.returncode == 0
+    assert "fail-open" in proc.stderr and "runtime.cjs" in proc.stderr
+    assert proc.stdout == ""
+
+
 @pytest.mark.parametrize(
     ("hook", "anchor"),
     [
@@ -277,6 +309,7 @@ def test_antigravity_exception_paths_fail_open_with_empty_protojson(
     source = (HOOKS / hook).read_text(encoding="utf-8")
     assert source.count(anchor) == 1
     copied = tmp_path / hook
+    shutil.copy(HOOKS / "runtime.cjs", tmp_path)
     copied.write_text(
         source.replace(anchor, anchor + '\n  throw new Error("forced crash");'),
         encoding="utf-8",

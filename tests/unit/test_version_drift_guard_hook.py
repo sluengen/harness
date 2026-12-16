@@ -53,7 +53,7 @@ def _plugin_root(tmp_path: Path, loaded: str) -> Path:
     root = tmp_path / "plugin"
     (root / "hooks").mkdir(parents=True)
     (root / ".claude-plugin").mkdir()
-    for name in (HOOK, "package.json"):
+    for name in (HOOK, "package.json", "runtime.cjs"):
         shutil.copy(REPO_ROOT / "hooks" / name, root / "hooks" / name)
     (root / ".claude-plugin" / "plugin.json").write_text(
         json.dumps({"name": "harness", "version": loaded}) + "\n", encoding="utf-8"
@@ -370,7 +370,7 @@ def test_antigravity_session_start_delivers_inject_steps_and_empty_pass_through(
     root = tmp_path / "agy-plugin"
     (root / "hooks").mkdir(parents=True)
     (root / ".antigravity-plugin").mkdir()
-    for name in (HOOK, "package.json"):
+    for name in (HOOK, "package.json", "runtime.cjs"):
         shutil.copy(REPO_ROOT / "hooks" / name, root / "hooks" / name)
     (root / ".antigravity-plugin" / "plugin.json").write_text(
         json.dumps({"name": "harness", "version": "20.0.0"}) + "\n", encoding="utf-8"

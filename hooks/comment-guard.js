@@ -27,18 +27,7 @@ function failOpen(reason, err) {
 }
 
 let runtime = "claude";
-
-function detectRuntime(input) {
-  if (Object.prototype.hasOwnProperty.call(input, "turn_id")) return "codex";
-  if (
-    Object.prototype.hasOwnProperty.call(input, "conversationId") ||
-    Object.prototype.hasOwnProperty.call(input, "toolCall") ||
-    Object.prototype.hasOwnProperty.call(input, "hookEventName")
-  ) {
-    return "antigravity";
-  }
-  return "claude";
-}
+let protocol;
 
 /**
  * Parse the hook payload, noting which runtime sent it.
@@ -48,7 +37,7 @@ function detectRuntime(input) {
 function readStdin() {
   try {
     const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
-    runtime = detectRuntime(input);
+    runtime = protocol.detectRuntime(input);
     return input;
   }
   catch (err) { failOpen("could not parse the hook payload on stdin", err); return {}; }
@@ -146,19 +135,6 @@ function patchPairs(patch, cwd) {
   return pairs;
 }
 
-function toolCall(input) {
-  if (input && input.toolCall && typeof input.toolCall === "object") {
-    return {
-      tool: input.toolCall.name || "",
-      args: input.toolCall.args || {},
-    };
-  }
-  return {
-    tool: (input && input.tool_name) || "",
-    args: (input && input.tool_input) || {},
-  };
-}
-
 /**
  * Apply a list of `[before, after]` hunks to `disk` sequentially, returning
  * whole-file diff when every hunk matches and per-hunk pairs otherwise.
@@ -191,7 +167,7 @@ function applyHunkList(file, disk, hunks) {
  * @returns {{file: string, before: string, after: string}[]}
  */
 function pairsFor(input) {
-  const { tool, args } = toolCall(input);
+  const { tool, args } = protocol.toolCall(input);
   const cwd = input.cwd || process.cwd();
   if (tool === "apply_patch") return patchPairs(args.command || "", cwd);
   const file = String(args.file_path || args.Path || args.TargetFile || "");
@@ -268,8 +244,9 @@ function shown(file, cwd) {
  * Decide, and deliver the advisory or the host's empty answer.
  */
 function main() {
+  protocol = require("./runtime.cjs");
   const input = readStdin();
-  const { tool } = toolCall(input);
+  const { tool } = protocol.toolCall(input);
   if (
     tool !== "Write" &&
     tool !== "Edit" &&
@@ -280,19 +257,19 @@ function main() {
     tool !== "replace_file_content" &&
     tool !== "multi_replace_file_content"
   ) {
-    return done(null, runtime);
+    return protocol.advisory(null, runtime);
   }
   const detector = loadDetector();
-  if (!detector) return done(null, runtime);
+  if (!detector) return protocol.advisory(null, runtime);
   const cwd = input.cwd || process.cwd();
   const places = [];
   for (const pair of pairsFor(input)) {
     const found = detector.addedComments(pair.file, pair.before, pair.after) || [];
     for (const f of found) places.push(`${shown(pair.file, cwd)}:${f.line}`);
   }
-  if (!places.length) return done(null, runtime);
+  if (!places.length) return protocol.advisory(null, runtime);
   const listed = places.slice(0, 5).join(", ") + (places.length > 5 ? `, and ${places.length - 5} more` : "");
-  done(
+  protocol.advisory(
     `[COMMENT-GUARD] This edit adds ${places.length} comment(s) outside the keep-list: ${listed}. ` +
     "A comment stays only as a doc comment on a public interface, a tool directive, licence text, " +
     `or behaviour forced from outside the repo. ${detector.FIXES} Advisory only: the edit goes ahead.`,
@@ -300,42 +277,8 @@ function main() {
   );
 }
 
-function passThrough(rt) {
-  if (rt === "codex") return;
-  if (rt === "antigravity") {
-    process.stdout.write(JSON.stringify({}));
-    return;
-  }
-  process.stdout.write(JSON.stringify({ continue: true }));
-}
-
-/**
- * Deliver the advisory for the host runtime, or its empty answer.
- *
- * @param {string|null} additionalContext
- * @param {string} rt
- */
-function done(additionalContext, rt) {
-  if (additionalContext) {
-    if (rt === "antigravity") {
-      process.stdout.write(JSON.stringify({
-        decision: "allow",
-        reason: additionalContext,
-      }));
-      return;
-    }
-    process.stdout.write(JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: "PreToolUse",
-        additionalContext,
-      },
-    }));
-    return;
-  }
-  passThrough(rt);
-}
-
 try { main(); } catch (err) {
   failOpen("crashed before it could decide", err);
-  passThrough(runtime);
+  if (protocol) protocol.passThrough(runtime);
+  else if (typeof require === "undefined") process.stdout.write('{"continue":true}');
 }

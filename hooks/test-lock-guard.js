@@ -24,23 +24,12 @@ const LANES = { fix: "fix", change: "change", feature: "feature" };
 const SUPPORTED_VERSION = 1;
 
 let runtime = "claude";
-
-function detectRuntime(input) {
-  if (Object.prototype.hasOwnProperty.call(input, "turn_id")) return "codex";
-  if (
-    Object.prototype.hasOwnProperty.call(input, "conversationId") ||
-    Object.prototype.hasOwnProperty.call(input, "toolCall") ||
-    Object.prototype.hasOwnProperty.call(input, "hookEventName")
-  ) {
-    return "antigravity";
-  }
-  return "claude";
-}
+let protocol;
 
 function readStdin() {
   try {
     const input = JSON.parse(fs.readFileSync(0, "utf8"));
-    runtime = detectRuntime(input);
+    runtime = protocol.detectRuntime(input);
     return input;
   } catch (err) {
     failOpen("could not read its stdin payload", err);
@@ -76,22 +65,9 @@ function git(dir, args) {
   }
 }
 
-function toolCall(input) {
-  if (input && input.toolCall && typeof input.toolCall === "object") {
-    return {
-      tool: input.toolCall.name || "",
-      args: input.toolCall.args || {},
-    };
-  }
-  return {
-    tool: (input && input.tool_name) || "",
-    args: (input && input.tool_input) || {},
-  };
-}
-
 /** Every path this call would write, from Claude, Codex, or Antigravity payloads. */
 function editedPaths(input) {
-  const { tool, args } = toolCall(input);
+  const { tool, args } = protocol.toolCall(input);
   if (tool === "Write" || tool === "Edit") return args.file_path ? [args.file_path] : [];
   if (tool === "write_file" || tool === "edit_file") return args.Path ? [args.Path] : [];
   if (
@@ -344,7 +320,7 @@ function refusal(rel) {
 
 /** The path this call must be refused for, or null to allow it. */
 function verdict(input) {
-  const { tool } = toolCall(input);
+  const { tool } = protocol.toolCall(input);
   if (
     tool !== "Write" &&
     tool !== "Edit" &&
@@ -402,19 +378,11 @@ function verdict(input) {
 }
 
 function main() {
+  protocol = require("./runtime.cjs");
   const input = readStdin();
   if (input === null) return done(null);
   const rel = verdict(input);
   return done(rel);
-}
-
-function passThrough(rt) {
-  if (rt === "codex") return;
-  if (rt === "antigravity") {
-    process.stdout.write(JSON.stringify({}));
-    return;
-  }
-  process.stdout.write(JSON.stringify({ continue: true }));
 }
 
 function done(rel) {
@@ -440,7 +408,7 @@ function done(rel) {
     return;
   }
   // Defer to the normal permission flow — do NOT pre-approve.
-  passThrough(runtime);
+  protocol.passThrough(runtime);
 }
 
 /**
@@ -461,6 +429,6 @@ module.exports = { declaration, governs, SUPPORTED_VERSION };
 if (require.main === module) {
   try { main(); } catch (err) {
     failOpen("crashed before it could decide", err);
-    passThrough(runtime);
+    protocol?.passThrough(runtime);
   }
 }

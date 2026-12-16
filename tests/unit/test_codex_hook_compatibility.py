@@ -112,6 +112,7 @@ def test_codex_exception_paths_fail_open_without_unsupported_output(
         anchor + '\n  throw new Error("forced exception after runtime detection");',
     )
     copied = tmp_path / hook
+    shutil.copy(HOOKS / "runtime.cjs", tmp_path)
     copied.write_text(instrumented, encoding="utf-8")
     payload = {
         "turn_id": "turn-crash",

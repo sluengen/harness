@@ -58,21 +58,8 @@ function offPipeline(dir) {
   return common === own ? "you are not in a task worktree" : null;
 }
 
-function toolCall(input) {
-  if (input && input.toolCall && typeof input.toolCall === "object") {
-    return {
-      tool: input.toolCall.name || "",
-      args: input.toolCall.args || {},
-    };
-  }
-  return {
-    tool: (input && input.tool_name) || "",
-    args: (input && input.tool_input) || {},
-  };
-}
-
 function editedPaths(input) {
-  const { tool, args } = toolCall(input);
+  const { tool, args } = protocol.toolCall(input);
   if (tool === "Write" || tool === "Edit") return args.file_path ? [args.file_path] : [];
   if (tool === "write_file" || tool === "edit_file") return args.Path ? [args.Path] : [];
   if (
@@ -90,28 +77,18 @@ function editedPaths(input) {
 }
 
 let runtime = "claude";
-
-function detectRuntime(input) {
-  if (Object.prototype.hasOwnProperty.call(input, "turn_id")) return "codex";
-  if (
-    Object.prototype.hasOwnProperty.call(input, "conversationId") ||
-    Object.prototype.hasOwnProperty.call(input, "toolCall") ||
-    Object.prototype.hasOwnProperty.call(input, "hookEventName")
-  ) {
-    return "antigravity";
-  }
-  return "claude";
-}
+let protocol;
 
 function readStdin() {
   const input = JSON.parse(fs.readFileSync(0, "utf8"));
-  runtime = detectRuntime(input);
+  runtime = protocol.detectRuntime(input);
   return input;
 }
 
 function main() {
+  protocol = require("./runtime.cjs");
   const input = readStdin();
-  const { tool } = toolCall(input);
+  const { tool } = protocol.toolCall(input);
   const rt = runtime;
   if (
     tool !== "Write" &&
@@ -123,12 +100,12 @@ function main() {
     tool !== "replace_file_content" &&
     tool !== "multi_replace_file_content"
   ) {
-    return done(null, rt);
+    return protocol.advisory(null, rt);
   }
 
   const source = editedPaths(input).filter((file) => !NON_SOURCE.some((p) => p.test(file)));
-  if (!source.length) return done(null, rt);
-  if (recentlyWarned()) return done(null, rt);
+  if (!source.length) return protocol.advisory(null, rt);
+  if (recentlyWarned()) return protocol.advisory(null, rt);
 
   // A relative path (an `apply_patch` names them so) is relative to the payload's
   // directory, which both hosts send; the process's own is the fallback.
@@ -138,46 +115,14 @@ function main() {
 
   if (why) {
     markWarned();
-    return done(
+    return protocol.advisory(
       `[WORKFLOW-GUARD] Editing source while ${why}. Per 'worktree-isolation', task work belongs ` +
       `on a feature branch in its own worktree, not on the default branch. If this is a deliberate ` +
       `quick fix, carry on; otherwise branch first.`,
       rt
     );
   }
-  done(null, rt);
-}
-
-/**
- * Deliver the advisory, or the host's own empty answer.
- */
-function passThrough(rt) {
-  if (rt === "codex") return;
-  if (rt === "antigravity") {
-    process.stdout.write(JSON.stringify({}));
-    return;
-  }
-  process.stdout.write(JSON.stringify({ continue: true }));
-}
-
-function done(additionalContext, rt) {
-  if (additionalContext) {
-    if (rt === "antigravity") {
-      process.stdout.write(JSON.stringify({
-        decision: "allow",
-        reason: additionalContext,
-      }));
-      return;
-    }
-    process.stdout.write(JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: "PreToolUse",
-        additionalContext,
-      },
-    }));
-    return;
-  }
-  passThrough(rt);
+  protocol.advisory(null, rt);
 }
 
 /**
@@ -197,5 +142,5 @@ function failOpen(reason, err) {
 
 try { main(); } catch (err) {
   failOpen("crashed before it could decide", err);
-  passThrough(runtime);
+  protocol?.passThrough(runtime);
 }

@@ -36,23 +36,12 @@ function failOpen(reason, err) {
 }
 
 let runtime = "claude";
-
-function detectRuntime(input) {
-  if (Object.prototype.hasOwnProperty.call(input, "turn_id")) return "codex";
-  if (
-    Object.prototype.hasOwnProperty.call(input, "conversationId") ||
-    Object.prototype.hasOwnProperty.call(input, "toolCall") ||
-    Object.prototype.hasOwnProperty.call(input, "hookEventName")
-  ) {
-    return "antigravity";
-  }
-  return "claude";
-}
+let protocol;
 
 function readStdin() {
   try {
     const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
-    runtime = detectRuntime(input);
+    runtime = protocol.detectRuntime(input);
     return input;
   }
   catch (err) { failOpen("could not parse the hook payload on stdin", err); return {}; }
@@ -132,76 +121,32 @@ function targets(command) {
   return found;
 }
 
-function toolCall(input) {
-  if (input && input.toolCall && typeof input.toolCall === "object") {
-    return {
-      tool: input.toolCall.name || "",
-      args: input.toolCall.args || {},
-    };
-  }
-  return {
-    tool: (input && input.tool_name) || "",
-    args: (input && input.tool_input) || {},
-  };
-}
-
 function main() {
+  protocol = require("./runtime.cjs");
   const input = readStdin();
   const rt = runtime;
-  const { tool, args } = toolCall(input);
-  if (tool !== "Bash" && tool !== "run_command") return done(null, rt);
+  const { tool, args } = protocol.toolCall(input);
+  if (tool !== "Bash" && tool !== "run_command") return protocol.advisory(null, rt);
 
   const command = tool === "run_command" ? args.CommandLine : args.command;
-  if (!command) return done(null, rt);
+  if (!command) return protocol.advisory(null, rt);
 
   const named = targets(command);
-  if (!named.length) return done(null, rt);
+  if (!named.length) return protocol.advisory(null, rt);
 
   // Resolved once, after a push target is in hand: a repository probe and a
   // config read on every Bash call would be a cost this hook has no reason to
   // spend, and the answer cannot change between operands.
   const declared = declaredBranches(toplevel(input.cwd || process.cwd()));
   const hit = named.find((name) => declared.includes(name));
-  if (!hit) return done(null, rt);
+  if (!hit) return protocol.advisory(null, rt);
 
-  done(
+  protocol.advisory(
     `[PUSH-TARGET-GUARD] This pushes to '${hit}', a branch this repo declares under ` +
     `'branches:'. Land there only with the gate run and read over this tree and the ` +
     `review passed on it (spine law 3). Carry on if that is where this belongs.`,
     rt
   );
-}
-
-/**
- * Deliver the advisory, or the host's own empty answer.
- */
-function passThrough(rt) {
-  if (rt === "codex") return;
-  if (rt === "antigravity") {
-    process.stdout.write(JSON.stringify({}));
-    return;
-  }
-  process.stdout.write(JSON.stringify({ continue: true }));
-}
-
-function done(additionalContext, rt) {
-  if (additionalContext) {
-    if (rt === "antigravity") {
-      process.stdout.write(JSON.stringify({
-        decision: "allow",
-        reason: additionalContext,
-      }));
-      return;
-    }
-    process.stdout.write(JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: "PreToolUse",
-        additionalContext,
-      },
-    }));
-    return;
-  }
-  passThrough(rt);
 }
 
 // The `require.main === module` guard is what lets a test import this file to
@@ -216,7 +161,7 @@ if (require.main === module) {
     // The hook could not run, so it has no opinion. Pass through, but loudly —
     // a disarmed guard must not look like a clean pass.
     failOpen("crashed before it could decide", err);
-    passThrough(runtime);
+    protocol?.passThrough(runtime);
   }
 }
 

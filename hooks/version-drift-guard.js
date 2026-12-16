@@ -37,23 +37,12 @@ function failOpen(reason, err) {
 }
 
 let runtime = "claude";
-
-function detectRuntime(input) {
-  if (Object.prototype.hasOwnProperty.call(input, "turn_id")) return "codex";
-  if (
-    Object.prototype.hasOwnProperty.call(input, "conversationId") ||
-    Object.prototype.hasOwnProperty.call(input, "toolCall") ||
-    Object.prototype.hasOwnProperty.call(input, "hookEventName")
-  ) {
-    return "antigravity";
-  }
-  return "claude";
-}
+let protocol;
 
 function readStdin() {
   try {
     const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
-    runtime = detectRuntime(input);
+    runtime = protocol.detectRuntime(input);
     return input;
   }
   catch (err) { failOpen("could not parse the hook payload on stdin", err); return null; }
@@ -157,6 +146,7 @@ async function publishedVersion(url) {
 }
 
 async function main() {
+  protocol = require("./runtime.cjs");
   const input = readStdin();
   if (input === null) return done(null);
 
@@ -182,15 +172,6 @@ async function main() {
     `harness plugin ${have} is behind the published ${want} — ` +
       `rebuild the cloud environment (edit its setup script) or update the plugin and restart.`
   );
-}
-
-function passThrough(rt) {
-  if (rt === "codex") return;
-  if (rt === "antigravity") {
-    process.stdout.write(JSON.stringify({}));
-    return;
-  }
-  process.stdout.write(JSON.stringify({ continue: true }));
 }
 
 /**
@@ -219,17 +200,18 @@ function done(additionalContext, systemMessage) {
     }));
     return;
   }
-  passThrough(runtime);
+  protocol.passThrough(runtime);
 }
 
 function crashed(err) {
   failOpen("crashed before it could decide", err);
-  passThrough(runtime);
+  if (protocol) protocol.passThrough(runtime);
+  else if (typeof require === "undefined") process.stdout.write('{"continue":true}');
 }
 
 // Every hook wraps main() the same way. main() is async, so a
 // rejection is routed to the same notice as a synchronous throw.
 try { main().catch(crashed); } catch (err) {
   failOpen("crashed before it could decide", err);
-  passThrough(runtime);
+  protocol?.passThrough(runtime);
 }
