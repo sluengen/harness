@@ -1,40 +1,9 @@
 #!/usr/bin/env node
 /**
- * Test-lock guard (PreToolUse: Write|Edit, and Codex's apply_patch).
- *
- * Holds spine law 7 — *do not edit a test while implementing against it; the
- * fix lane may add one, never change one* — for the window a build declares by
- * writing `tests_locked: true` into `.harness/run.json`. Instruction alone is
- * measured not to hold law 7 (over 79% of observed agent cheating is editing the
- * test directly), so P1's lowest-rung rule buys a refusal here.
- *
- * **Scope, stated rather than implied.** This matcher sees `Write`, `Edit` and
- * `apply_patch`. A test rewritten through `Bash` — `sed -i`, a heredoc, `git
- * checkout -- tests/` — is not seen, and extending to `Bash` would mean parsing
- * arbitrary shell, which takes a full shell lexer and still refuses on
- * ambiguity. The hook raises the cost of the cheapest and most common cheat;
- * what stands behind it is the reviewer's explicit item per test-file diff and
- * the declared gate. Whatever a repository runs server-side is its own and is
- * not claimed here.
- *
- * **A move or a rename is an edit**, and it reaches here as whatever path the
- * tool names: `Write` names the destination, and an `apply_patch` header naming
- * a governed path under `Add`, `Update` or `Delete` is refused like any other
- * edit to it. A rename through `Bash` is invisible for the reason above, and
- * `specs/harness-assumptions.md` records that gap with the test that would
- * retire it.
- *
- * **Past `engineering`'s 300-line soft limit, deliberately.** The length is the
- * declared-roots-times-declared-globs predicate and the reasons each half of it
- * refuses what it refuses, which is the part a reader needs most in a file that
- * blocks work.
- *
- * **The refusal is a speed bump with a recorded escape, by design.** Releasing
- * the lock is one edit to a gitignored file — and that edit is exactly what
- * makes the bypass deliberate and reviewable instead of silent.
- *
- * **It never reads `stage`.** The run's stage vocabulary grows (T3 adds landing
- * stages); what this hook denies must not move when it does.
+ * PreToolUse test lock for Write, Edit and apply_patch.
+ * Reads tests_locked and lane from .harness/run.json for the edited file.
+ * An active lock covers governed paths in add, update and delete patches.
+ * The fix lane permits test paths absent at base_commit.
  */
 "use strict";
 

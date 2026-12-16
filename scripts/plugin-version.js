@@ -1,86 +1,15 @@
 #!/usr/bin/env node
-// size: kept whole on purpose. Over the ceiling on documentation, not on
-// logic: about 330 of its lines are code. It does one job, a version raise across
-// the homes it identifies, and every function serves that one raise. It ships
-// from the plugin root and is run by path in a consumer's worktree, so a split
-// would add a module it must resolve at load, which is a new way to fail. The
-// balance is the rationale each rule records for the defect it stops.
 /**
- * The plugin's one version, raised once per release cycle, by the build that
- * starts the cycle.
+ * plugin-version.js [--repo <dir>] [--remote <name>]
  *
- * `claude plugins update` compares the manifest **version string** and nothing
- * else — the `gitCommitSha` it records is never consulted for a plugin whose
- * manifest declares a version. So a cycle that ships content at the released
- * version does not under-report: it delivers nothing, and the consumer is told
- * it is already current. This script is the raise's owner. The release hop
- * cannot own it: a commit written with `GITHUB_TOKEN` raises no workflow run, so
- * a head bumped there would carry no required check and the nightly would wedge
- * permanently.
+ * Raise the plugin's minor version once per release cycle. The Claude manifest
+ * identifies the plugin. Only matching manifests and spine markers are updated.
+ * Claude Code uses the manifest version to detect updates.
  *
- * `/build` step 7 runs it in the new worktree, **before the first edit of the
- * change it is about to build**. Three consequences, and each is why some other
- * home was rejected:
- *
- *   - The raise lands inside the tree the gate certifies and the reviewer reads,
- *     so law 3 covers it and no second commit follows the verdict. The gate's
- *     evidence is green over exactly the bytes it ran on, so a raise after it
- *     would invalidate the run that licenses the push (law 3). `/promote`
- *     re-runs it after its rebase and before its gate, because a release
- *     between step 7 and the landing can leave the candidate at a released
- *     version; a raise there still precedes the gate that licenses the push.
- *   - It happens without anyone remembering, which is why it is not a sentence
- *     in a spine.
- *   - It *does the job* rather than detecting that nobody did it, which is why
- *     there is no gate stage asserting the version relation. Such a guard
- *     needs the release ref, which a bare checkout cannot resolve, so on an
- *     ordinary integration-branch push it skips rather than checks. Doing the
- *     job needs no second mechanism to detect that it was not done (P0).
- *
- * **The level is minor, and this script never decides otherwise.** The
- * compatibility grammar has no `patch` level — "wording only, no behaviour
- * change" — because the shipped product is prose, so a reworded skill body *is*
- * a behaviour change. A raise above the floor is a judgment about the whole diff,
- * available only at review time
- * (`skills/review-discipline/references/certifying.md`), and is a hand edit to
- * the homes inside the candidate. A `--level` flag would invite a guess at step
- * 1, which is why there is not one.
- *
- * **What a home is, and why membership is earned rather than assumed.** `/build`
- * step 7 is shipped guidance: calibrate, nano-erp and lab-book run it too, and
- * each carries an `AGENTS.md` `spine:generated` marker naming the harness
- * version that hydrated it. A writer that raised every marker it found would
- * rewrite three repos' record of which guidance they are running, silently, on
- * their next build. So membership is **positive identification, never absence**:
- *
- *     This assumes a plugin source shaped like ours: one manifest at
- *     `.claude-plugin/plugin.json` naming the plugin, and any `spine:generated`
- *     marker naming that same plugin is one of its version homes. A repo that
- *     publishes a plugin by another route is outside the set, and stays outside
- *     by not carrying that manifest.
- *
- * A repo authoring its own plugin gets its own manifest raised and its
- * `harness@x.y.z` marker left alone — the mechanism generalising correctly, not
- * a leak.
- *
- * **A declared release ref that will not resolve refuses.** The two exit-0
- * no-ops — `no-plugin-manifest` and `no-release-branch` — are the cases where
- * the obligation *cannot exist*, not cases where it applies and was waived, and
- * both print a payload rather than falling silent. That is the whole difference
- * from the `NO_RELEASE_REF` skip this replaces.
- *
- * Usage, printing exactly one JSON object on stdout:
- *
- *     plugin-version.js [--repo <dir>] [--remote <name>]
- *
- * `case` is the machine token and `reason` is a sentence.
- * Exit 0 for an answer the caller can act on, 2 for a refusal, 3 when the thing
- * that had to run could not, 64 for usage — the vocabulary the retired marker
- * fixed and this file does not extend.
- *
- * Node standard library only, CommonJS. Ships from the plugin root and is **not**
- * materialized into a consumer repo, so the checkout it edits is named with
- * `--repo` rather than inferred from where this file sits.
+ * Prints one JSON object. Exit 0 covers success and the explicit no-ops
+ * no-plugin-manifest and no-release-branch. Exit 2 is a refusal, including a
+ * declared release ref that cannot resolve. Exit 3 means unavailable. Exit 64
+ * means incorrect usage.
  */
 "use strict";
 

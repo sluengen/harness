@@ -61,8 +61,6 @@ For frontend code: design-system adoption, accessibility, and every state handle
 
 ## Findings — the 2×2
 
-Two axes decide everything about a finding, each a binary.
-
 *Blocking* means shipping it would ship a defect: a security hole, data loss, a crash, a spec violation, a logic bug, a missing test for a criterion. Everything else does not block, and there are no severity grades beyond this.
 
 *Small* means cheap *and* contained — a bounded edit whose consequences end where the edit does. A two-line change in a load-bearing area is not small.
@@ -72,21 +70,15 @@ Two axes decide everything about a finding, each a binary.
 | Blocking | Fix now, in this branch | **FAIL** — return it to the builder |
 | Non-blocking | Note it in the report; repair nothing. It rides with a FAIL if one is returning anyway | Let it go — say nothing (P0) |
 
-The default posture for a blocking finding is fix it now, because fixing a small thing costs less than discussing it. A non-blocking one costs nothing to leave, and a repair would cost a second fresh reviewer and a second gate (*The verdicts*), so it never holds a PASS and never triggers a repair. It is written down, and the builder takes it with the blocking findings when the branch is going back on a FAIL anyway.
-
-**Render both axes on every finding**, at its heading — *blocking · small* — or in a placement table. A report that reasons about blocking and never states size has not discharged the 2×2: size is the axis deciding fix-now (or, for a non-blocking finding, note-it) against let-it-go, and "all findings are blocking" is not a placement.
-
-A stateable defect is a finding, and anything vaguer never became one. Whether a small finding is worth its cost depends on the axis above it: a blocking one always is, and a non-blocking one is worth the edit but not a review dispatch.
+**Render both axes on every finding**, in its heading or a placement table.
 
 ### Bugs are filed; improvements are proposed
 
-The line is factual, not judged, and it has two halves: *does the tree contradict its own contract today* — a red gate, a crash, a guard asserting something false, a document describing behaviour the code does not have — **and does that contradiction break a user outcome or a consumer behaviour you can name**. Both halves, or it is not a bug. A stale comment, a wording mismatch, a test asserting the wrong thing breaks nothing anyone receives; so does a defect in a case no user reaches for a year. That is an *improvement*, and it is not this review's to carry.
+A bug contradicts the current contract and breaks a user outcome or consumer behavior you can name. Other changes are improvements.
 
-Nothing in the split is a judgement call, on purpose: a queue anything can add to grows without bound. State the consequence with the rule, so a later edit cannot keep the mechanism and lose the point — **the improvement volume an agent can file is structurally zero.**
+Use the builder’s three-line reflection for improvement proposals. See [improvement ledger routing](references/improvement-ledger.md). Omit a Proposals section from the review report.
 
-**This report has no Proposals section, and a review proposes nothing** (P0). Every review cycle that manufactured a proposal added an entry somebody later had to decide, and the drain's own measurement is what retired the practice. Report the blocking findings and stop. The one improvement channel out of a build is the builder's three-line reflection, and where an entry does get written, [`references/improvement-ledger.md`](references/improvement-ledger.md) says which ledger and what it carries.
-
-The single exception is a **blocking** finding that is genuinely not this ticket's: file it as a bug when it clears the floor above, and append it to the ledger when it does not. A residual the as-built record names rather than fixes, where it leaves the ticket's own outcome short, is appended to the ledger as well: no queue reads the record, so a residual written only there is selected by nothing. Nothing else non-blocking leaves this review.
+For a blocking finding outside this ticket, file a bug if it clears the bar above. Otherwise append it to the ledger. Also append any residual the as-built record names that leaves this ticket’s outcome short.
 
 *The recursion cap.* A ticket filed from a review carries the `review-finding` label, marking generation one — the last. When the ticket *under review* carries it, this review fixes or drops what it can and files nothing. A large-and-blocking finding there is still a FAIL, never a new ticket.
 
@@ -94,11 +86,11 @@ The single exception is a **blocking** finding that is genuinely not this ticket
 
 What (the specific issue), where (file:line or section), why (the rule it violates), how (a concrete fix). "Could be improved" is not a finding — be specific or say nothing.
 
-**A blocking finding on code carries a fifth part, its proof:** the command you ran and the output that shows the failure, whether a failing test, a repro script or a command's output. A blocking finding starts a review cycle, and one asserted from reading alone can spend that cycle on a defect that is not there. So a blocking claim about code that you did not run is dropped, whatever its kind: style, naming, structure, and a risk that needs a future change to matter all land here. A missing test for a criterion is proved by a run too: break the behaviour the criterion names and show the suite staying green. A finding you repair in place carries the same proof, and the repair's re-run shows it passing.
+**A blocking finding on code carries proof.** Give the command and output showing the failure. To prove a missing test, break the criterion’s behavior and show the suite staying green. For a repair, include the failing run and the passing rerun. Drop blocking code claims you did not run.
 
-The report lists what you dropped as a count, with one line each saying why it went unrun, so a drop is visible rather than silent.
+Count dropped findings and give one line each on why you did not run them.
 
-A non-blocking finding on code needs no run, because it never starts a cycle on its own. Findings on prose, specs and designs keep the four parts above and need no run either, since review and use are what verify prose.
+The four parts suffice for non-blocking code findings and for findings on prose, specs and designs.
 
 **Report a claim's homes as one finding with a count, not one instance per cycle.** The claim is the finding and the count is its size; reporting them one per cycle turns a repair into a lineage.
 
@@ -110,7 +102,7 @@ The three are the spine's contract, not this skill's; what each obliges a review
 - **FAIL** — a blocking finding stands. Return it to the builder and re-review, bounded by the stop rule below.
 - **DEFER** — nothing blocking stands, but the ticket cannot ship as scoped without a call this review may not make. Hold it through `tracker`, and route any out-of-scope finding by the 2×2. Not a soft PASS: nothing merges on a DEFER.
 
-One further outcome is not a verdict. A small, contained, in-scope **blocking** finding the reviewer *repairs in place* rather than returning, because the builder's context is gone and a round trip for a two-line fix is pure waiting. But a reviewer that repairs has reviewed its own work, so a repaired candidate goes to a second fresh reviewer, which may certify only if it makes no repair of its own. The repairing reviewer reports **Ready for final binding** — the intermediate state the driving command names — rather than a verdict. Certification belongs to a reviewer that changed nothing. A non-blocking finding is never the reason for a repair: the 2×2 routes it to the report, and a reviewer whose only findings are non-blocking returns its verdict over the tree as it stands.
+After repairing a small, in-scope blocking finding, hand back **Ready for final binding** as the intermediate outcome. A fresh reviewer certifies the repaired tree only if they make no repair.
 
 ## Reviewer obligations
 
@@ -118,7 +110,7 @@ One further outcome is not a verdict. A small, contained, in-scope **blocking** 
 - *Your output is a verdict and its report.* The driving command integrates: you never push, merge or move the ticket.
 - *When the integration branch moves under you mid-review* and the candidate must take it in, `build` → `references/reconcile.md` owns the strategy and the bounds. Choosing one yourself is the failure.
 - *A red-base repair commit is in scope.* A commit fixing a failure that was red at the integration tip (`worktree-isolation` → *A red base*) is reviewed with the ticket, for correctness and for fitting that section's size bound, not refused as scope creep.
-- *Run the certifying gate yourself*, once no blocking finding stands — `commands.verify` exactly as declared, or as the packet scopes it where the operator named another invocation, fresh, output read, what it selected and omitted included (`engineering` → *Verification*; the ordering is `references/certifying.md`'s). It finishes inside your own session: a gate you backgrounded and did not wait on has not run, so never hand back before its exit status and output are read. It is the certified claim, and the builder hands off on targeted tests. A reviewer whose packet says its sandbox cannot run the gate judges the builder's certifying gate output the packet carries instead. A gate that could not resolve its range is a DEFER, never a FAIL against the diff (`engineering` → *Verification*). A cycle that ends in FAIL on findings has not reached it, and the gate waits for the tree the fix produces. A failure the diff does not explain is attributed before it is reported (`worktree-isolation` → *A red base*).
+- *Run the certifying gate yourself* after clearing blocking findings. Follow `engineering` → *Verification* for the invocation, exit status, output, and range. If the packet says your sandbox cannot run the gate, judge the builder’s certifying output from the packet. Return DEFER if the gate cannot resolve its range. Attribute unexplained failures via `worktree-isolation` → *A red base*.
 - *Before certifying, load* [`references/certifying.md`](references/certifying.md) — the as-built-record gate, the twin sweep, and the ordering that makes the gate cover the tree that ships.
 - *Report*, loading `authoring` → `references/prose.md` immediately before you write it: the verdict, the mandate reviewed under, one explicit item per test file with the four cheat categories checked by name, Stage 1 result per criterion, Stage 2 findings each placed on both axes with the parts *What every finding carries* asks of each, the proof included where one is owed, and what happened to them, then the dropped findings as a count with one line each, the verification output where the gate ran, with what it reports it compared against, selected, omitted and fell back to, each check run directly beside it with its command and exit status, the `reviewed_tree`, and whether visual evidence was consulted. That last line reads `consulted`, naming the capture directory and, where Stage 2 compared against a proposal's prototype, that proposal, or `not consulted` with one reason: not a user-facing change, not supplied, or not readable by this reviewer. Silence on it is incomplete, and a bare `not consulted` is that silence wearing a label.
 

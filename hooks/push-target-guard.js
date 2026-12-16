@@ -1,51 +1,11 @@
 #!/usr/bin/env node
 /**
- * Push-target advisory (PreToolUse: Bash).
- *
- * Warns when a `git push` names a branch this repository declared under
- * `branches:` in `harness.yaml`, and lets it through. Advisory only — it has no
- * refusal to reach.
- *
- * **Why it warns rather than refuses.** A plugin-shipped executable never reads
- * a verdict — whether a gate passed, a review happened, a tree was certified —
- * because finding a verdict is step one of a chain that ends in a marker to
- * mint, a tree to resolve and a parser in every hook that checks it. And a push
- * aimed at the wrong branch is neither unrecoverable nor silent: the operator
- * sees the push in the transcript, and the integration branch is revertible at
- * this repo's stage. So what a guard here is *for* is a warning.
- *
- * The asymmetry is the whole reason: **a refusal must not be bypassable and
- * therefore grows a parser** — deciding a push target from a raw command string
- * reliably needs a POSIX shell lexer. **An advisory tolerates false negatives
- * and stays small.**
- *
- * **The false negatives, named rather than discovered.** Each costs one
- * un-warned push, which the operator still sees:
- *
- *   - `git push` with no refspec — the target comes from upstream tracking
- *     configuration, not from the command line, so there is nothing here to read.
- *   - A push inside a command substitution, a heredoc, or behind a shell
- *     variable — this reads tokens, it does not evaluate them.
- *   - `git -C <elsewhere> push` — the declaration read is this working
- *     directory's, so a push aimed at another repository is compared against the
- *     wrong `harness.yaml`. It warns or stays silent on the wrong basis; either
- *     way it refuses nothing.
- *
- * **What it reads**, in full: the intercepted tool call, the
- * working directory git resolves for it, and the branch names `harness.yaml`
- * declares. No marker, no ref state, no verdict.
+ * PreToolUse advisory for a git push to a branch declared in harness.yaml.
+ * Reads explicit refspecs against the current checkout's configuration.
+ * Lets the push through.
  */
 "use strict";
 
-//: The names assumed protected when a repository declares no `branches:` at all.
-//: Kept from the refusing guard, and still exported, for a coupling rather than
-//: for conservatism: ``workflow-guard.js`` hardcodes the same vocabulary — the
-//: two answer the same question about a branch name, and answering it
-//: differently is how ``staging`` became a branch you could edit source on
-//: directly and could not push to. It cannot import this set (that would give
-//: the advisory hooks a sibling dependency the bundle keeps to exactly one), so
-//: ``test_workflow_guard_hook`` derives its corpus from this export instead:
-//: adding a name here is what makes that hook's list red.
 const FALLBACK_PROTECTED = [
   "main",
   "master",

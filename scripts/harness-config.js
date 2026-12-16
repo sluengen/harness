@@ -1,38 +1,4 @@
 "use strict";
-//
-// The one reader of a repo's Harness configuration.
-//
-// Every hook and script that reads the configuration reads it here, because
-// each copy of a parser is a place for a bug only that copy has, and copies held
-// *equivalent* to each other can be wrong identically, which no comparison
-// between them sees. One reader is what removes the class; equivalence cannot.
-// The class is specific: a flow mapping read as nothing, a comma inside a quoted
-// value cutting the value in half, a comment after a key skipping the block
-// beneath it, and a quote-tracking stripper turning an unpaired quote into an
-// executable fragment. Each is handled below where it would arise.
-//
-// **Why it lives in ``scripts/`` and not ``hooks/lib/``.** The reason is
-// ``hooks/``: ``test_hooks_fail_open_is_loud`` and ``test_hooks_module_type``
-// scan ``hooks/*.js`` non-recursively **as hooks**, so a library sitting there
-// is either read as a hook and fails those guards, or forces an exemption into
-// both. This module is not in that directory, so their meaning is unchanged. Its
-// consumers span two directories either way — ``scripts/`` siblings require it
-// as ``./harness-config.js`` and the hooks as ``../scripts/harness-config.js`` —
-// so wherever it sits one side reaches across. ``scripts/`` is where that costs
-// nothing.
-//
-// A shared module's own load failure would disarm every hook that requires it
-// at once, and no hook may degrade to silence pretending to be a pass. So
-// ``test-lock-guard.js``, the one refusing hook, requires this module inside a
-// ``try`` and a load failure degrades it to an inactive lock; the push guard is
-// advisory and degrades to its conservative fallback set, which over-warns.
-//
-// No dependencies, by constraint: hooks run from a plugin cache with no install
-// step. This is a small reader of a small, declared configuration map, not a
-// YAML implementation — every spelling it cannot read is reported rather than
-// half-parsed, because a silently mis-derived branch name is a push the guard
-// does not stop.
-
 const fs = require("node:fs");
 const path = require("node:path");
 
