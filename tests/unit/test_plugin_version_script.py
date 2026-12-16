@@ -80,6 +80,7 @@ SCRIPT = REPO_ROOT / "scripts" / "plugin-version.js"
 HOMES = (
     ".claude-plugin/plugin.json",
     ".codex-plugin/plugin.json",
+    ".antigravity-plugin/plugin.json",
     "AGENTS.md",
     "templates/spine.md",
 )
@@ -182,12 +183,16 @@ def _spine(
 def _write_homes(root: Path, name: str, version: str, *, prose: bool = False) -> None:
     (root / ".claude-plugin").mkdir(exist_ok=True)
     (root / ".codex-plugin").mkdir(exist_ok=True)
+    (root / ".antigravity-plugin").mkdir(exist_ok=True)
     (root / "templates").mkdir(exist_ok=True)
     (root / ".claude-plugin" / "plugin.json").write_text(
         _claude_manifest(name, version), encoding="utf-8"
     )
     (root / ".codex-plugin" / "plugin.json").write_text(
         _codex_manifest(name, version), encoding="utf-8"
+    )
+    (root / ".antigravity-plugin" / "plugin.json").write_text(
+        _claude_manifest(name, version), encoding="utf-8"
     )
     spine = _spine(name, version, prose=prose)
     (root / "AGENTS.md").write_text(spine, encoding="utf-8")
@@ -202,7 +207,8 @@ def _versions(root: Path) -> dict[str, str]:
     out: dict[str, str] = {}
     out[HOMES[0]] = json.loads((root / HOMES[0]).read_text(encoding="utf-8"))["version"]
     out[HOMES[1]] = json.loads((root / HOMES[1]).read_text(encoding="utf-8"))["version"]
-    for home in HOMES[2:]:
+    out[HOMES[2]] = json.loads((root / HOMES[2]).read_text(encoding="utf-8"))["version"]
+    for home in HOMES[3:]:
         text = (root / home).read_text(encoding="utf-8")
         marker = [ln for ln in text.splitlines() if "spine:generated:begin" in ln]
         assert len(marker) == 1, f"{home} carries {len(marker)} begin markers"
@@ -300,6 +306,7 @@ def test_a_raise_reports_every_home_it_wrote(tmp_path: Path) -> None:
     assert payload["homes"] == [
         ".claude-plugin/plugin.json",
         ".codex-plugin/plugin.json",
+        ".antigravity-plugin/plugin.json",
         "AGENTS.md",
         "templates/spine.md",
     ], payload

@@ -93,34 +93,77 @@ function offPipeline(dir) {
   return common === own ? "you are not in a task worktree" : null;
 }
 
+function toolCall(input) {
+  if (input && input.toolCall && typeof input.toolCall === "object") {
+    return {
+      tool: input.toolCall.name || "",
+      args: input.toolCall.args || {},
+    };
+  }
+  return {
+    tool: (input && input.tool_name) || "",
+    args: (input && input.tool_input) || {},
+  };
+}
+
 function editedPaths(input) {
-  const tool = input.tool_name || "";
-  const ti = input.tool_input || {};
-  if (tool === "Write" || tool === "Edit") return ti.file_path ? [ti.file_path] : [];
-  if (tool !== "apply_patch" || typeof ti.command !== "string") return [];
+  const { tool, args } = toolCall(input);
+  if (tool === "Write" || tool === "Edit") return args.file_path ? [args.file_path] : [];
+  if (tool === "write_file" || tool === "edit_file") return args.Path ? [args.Path] : [];
+  if (
+    tool === "write_to_file" ||
+    tool === "replace_file_content" ||
+    tool === "multi_replace_file_content"
+  ) {
+    return args.TargetFile ? [args.TargetFile] : [];
+  }
+  if (tool !== "apply_patch" || typeof args.command !== "string") return [];
   return Array.from(
-    ti.command.matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm),
+    args.command.matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm),
     (match) => match[1]
   );
 }
 
-let codexRuntime = false;
+let runtime = "claude";
+
+function detectRuntime(input) {
+  if (Object.prototype.hasOwnProperty.call(input, "turn_id")) return "codex";
+  if (
+    Object.prototype.hasOwnProperty.call(input, "conversationId") ||
+    Object.prototype.hasOwnProperty.call(input, "toolCall") ||
+    Object.prototype.hasOwnProperty.call(input, "hookEventName")
+  ) {
+    return "antigravity";
+  }
+  return "claude";
+}
 
 function readStdin() {
   const input = JSON.parse(fs.readFileSync(0, "utf8"));
-  codexRuntime = Object.prototype.hasOwnProperty.call(input, "turn_id");
+  runtime = detectRuntime(input);
   return input;
 }
 
 function main() {
   const input = readStdin();
-  const tool = input.tool_name || "";
-  const codex = codexRuntime;
-  if (tool !== "Write" && tool !== "Edit" && tool !== "apply_patch") return done(null, codex);
+  const { tool } = toolCall(input);
+  const rt = runtime;
+  if (
+    tool !== "Write" &&
+    tool !== "Edit" &&
+    tool !== "apply_patch" &&
+    tool !== "write_file" &&
+    tool !== "edit_file" &&
+    tool !== "write_to_file" &&
+    tool !== "replace_file_content" &&
+    tool !== "multi_replace_file_content"
+  ) {
+    return done(null, rt);
+  }
 
   const source = editedPaths(input).filter((file) => !NON_SOURCE.some((p) => p.test(file)));
-  if (!source.length) return done(null, codex);
-  if (recentlyWarned()) return done(null, codex);
+  if (!source.length) return done(null, rt);
+  if (recentlyWarned()) return done(null, rt);
 
   // A relative path (an `apply_patch` names them so) is relative to the payload's
   // directory, which both hosts send; the process's own is the fallback.
@@ -134,29 +177,33 @@ function main() {
       `[WORKFLOW-GUARD] Editing source while ${why}. Per 'worktree-isolation', task work belongs ` +
       `on a feature branch in its own worktree, not on the default branch. If this is a deliberate ` +
       `quick fix, carry on; otherwise branch first.`,
-      codex
+      rt
     );
   }
-  done(null, codex);
+  done(null, rt);
 }
 
 /**
  * Deliver the advisory, or the host's own empty answer.
- *
- * The warning goes inside `hookSpecificOutput` for **both** hosts. That is the
- * only position Claude Code honours on a `PreToolUse` hook, and it is where
- * `test-lock-guard.js` — the one hook in this bundle measured to reach a live
- * session — writes its refusal. A top-level `additionalContext` is one Claude
- * Code computes a warning into and then discards, so an advisory written there
- * is dead on that host.
- *
- * Only the empty case is per host, and it has to be: Codex's native contract is
- * an empty stdout, while Claude Code wants a pass-through object rather than
- * silence. `continue` is absent from the warning because it defaults to true,
- * which keeps one warning shape rather than two.
  */
-function done(additionalContext, codex) {
+function passThrough(rt) {
+  if (rt === "codex") return;
+  if (rt === "antigravity") {
+    process.stdout.write(JSON.stringify({}));
+    return;
+  }
+  process.stdout.write(JSON.stringify({ continue: true }));
+}
+
+function done(additionalContext, rt) {
   if (additionalContext) {
+    if (rt === "antigravity") {
+      process.stdout.write(JSON.stringify({
+        decision: "allow",
+        reason: additionalContext,
+      }));
+      return;
+    }
     process.stdout.write(JSON.stringify({
       hookSpecificOutput: {
         hookEventName: "PreToolUse",
@@ -165,8 +212,7 @@ function done(additionalContext, codex) {
     }));
     return;
   }
-  if (codex) return;
-  process.stdout.write(JSON.stringify({ continue: true }));
+  passThrough(rt);
 }
 
 /**
@@ -186,5 +232,5 @@ function failOpen(reason, err) {
 
 try { main(); } catch (err) {
   failOpen("crashed before it could decide", err);
-  if (!codexRuntime) process.stdout.write(JSON.stringify({ continue: true }));
+  passThrough(runtime);
 }

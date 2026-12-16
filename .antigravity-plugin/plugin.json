@@ -1,0 +1,17 @@
+{
+  "name": "harness",
+  "displayName": "Harness",
+  "version": "41.0.0",
+  "description": "A Claude Code, Codex, and Antigravity plugin that runs your repo's delivery loop with agents: ticket to spec, test-first build, independent review, gated merge — on demand or unattended. Built on Lean principles.",
+  "author": {
+    "name": "sluengen",
+    "url": "https://github.com/sluengen"
+  },
+  "homepage": "https://sluengen.github.io/harness/",
+  "repository": "https://github.com/sluengen/harness",
+  "suggestedPrompts": [
+    "Initialize Harness in this repository.",
+    "Build the next Harness ticket.",
+    "Review the current branch with Harness."
+  ]
+}

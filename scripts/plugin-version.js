@@ -107,6 +107,7 @@ const CLAUDE_MANIFEST = ".claude-plugin/plugin.json";
 const CANDIDATES = [
   { path: CLAUDE_MANIFEST, kind: "manifest" },
   { path: ".codex-plugin/plugin.json", kind: "manifest" },
+  { path: ".antigravity-plugin/plugin.json", kind: "manifest" },
   { path: "AGENTS.md", kind: "marker" },
   { path: "templates/spine.md", kind: "marker" },
 ];

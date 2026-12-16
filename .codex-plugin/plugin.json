@@ -1,7 +1,7 @@
 {
   "name": "harness",
   "version": "41.0.0",
-  "description": "A Claude Code and Codex plugin that runs your repo's delivery loop with agents: ticket to spec, test-first build, independent review, gated merge — on demand or unattended. Built on Lean principles.",
+  "description": "A Claude Code, Codex, and Antigravity plugin that runs your repo's delivery loop with agents: ticket to spec, test-first build, independent review, gated merge — on demand or unattended. Built on Lean principles.",
   "author": {
     "name": "sluengen",
     "url": "https://github.com/sluengen"
@@ -14,7 +14,7 @@
   "interface": {
     "displayName": "Harness",
     "shortDescription": "Ticket to merged, run by agents",
-    "longDescription": "A Claude Code and Codex plugin that runs your repo's delivery loop with agents: ticket to spec, test-first build, independent review, gated merge — on demand or unattended. Built on Lean principles.",
+    "longDescription": "A Claude Code, Codex, and Antigravity plugin that runs your repo's delivery loop with agents: ticket to spec, test-first build, independent review, gated merge — on demand or unattended. Built on Lean principles.",
     "developerName": "sluengen",
     "category": "Developer Tools",
     "capabilities": ["Read", "Write"],

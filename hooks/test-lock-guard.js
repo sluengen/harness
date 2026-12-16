@@ -54,12 +54,24 @@ const LANES = { fix: "fix", change: "change", feature: "feature" };
 //: version is treated as unreadable rather than guessed at.
 const SUPPORTED_VERSION = 1;
 
-let codexRuntime = false;
+let runtime = "claude";
+
+function detectRuntime(input) {
+  if (Object.prototype.hasOwnProperty.call(input, "turn_id")) return "codex";
+  if (
+    Object.prototype.hasOwnProperty.call(input, "conversationId") ||
+    Object.prototype.hasOwnProperty.call(input, "toolCall") ||
+    Object.prototype.hasOwnProperty.call(input, "hookEventName")
+  ) {
+    return "antigravity";
+  }
+  return "claude";
+}
 
 function readStdin() {
   try {
     const input = JSON.parse(fs.readFileSync(0, "utf8"));
-    codexRuntime = Object.prototype.hasOwnProperty.call(input, "turn_id");
+    runtime = detectRuntime(input);
     return input;
   } catch (err) {
     failOpen("could not read its stdin payload", err);
@@ -95,16 +107,36 @@ function git(dir, args) {
   }
 }
 
-/** Every path this call would write, from either host's payload shape. */
+function toolCall(input) {
+  if (input && input.toolCall && typeof input.toolCall === "object") {
+    return {
+      tool: input.toolCall.name || "",
+      args: input.toolCall.args || {},
+    };
+  }
+  return {
+    tool: (input && input.tool_name) || "",
+    args: (input && input.tool_input) || {},
+  };
+}
+
+/** Every path this call would write, from Claude, Codex, or Antigravity payloads. */
 function editedPaths(input) {
-  const tool = input.tool_name || "";
-  const ti = input.tool_input || {};
-  if (tool === "Write" || tool === "Edit") return ti.file_path ? [ti.file_path] : [];
-  if (tool !== "apply_patch" || typeof ti.command !== "string") return [];
+  const { tool, args } = toolCall(input);
+  if (tool === "Write" || tool === "Edit") return args.file_path ? [args.file_path] : [];
+  if (tool === "write_file" || tool === "edit_file") return args.Path ? [args.Path] : [];
+  if (
+    tool === "write_to_file" ||
+    tool === "replace_file_content" ||
+    tool === "multi_replace_file_content"
+  ) {
+    return args.TargetFile ? [args.TargetFile] : [];
+  }
+  if (tool !== "apply_patch" || typeof args.command !== "string") return [];
   // The header enumerates the paths; git, never the header, decides whether
   // each one already exists.
   return Array.from(
-    ti.command.matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm),
+    args.command.matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm),
     (match) => match[1]
   );
 }
@@ -343,8 +375,19 @@ function refusal(rel) {
 
 /** The path this call must be refused for, or null to allow it. */
 function verdict(input) {
-  const tool = input.tool_name || "";
-  if (tool !== "Write" && tool !== "Edit" && tool !== "apply_patch") return null;
+  const { tool } = toolCall(input);
+  if (
+    tool !== "Write" &&
+    tool !== "Edit" &&
+    tool !== "apply_patch" &&
+    tool !== "write_file" &&
+    tool !== "edit_file" &&
+    tool !== "write_to_file" &&
+    tool !== "replace_file_content" &&
+    tool !== "multi_replace_file_content"
+  ) {
+    return null;
+  }
 
   const files = editedPaths(input);
   if (!files.length) return null;
@@ -396,8 +439,26 @@ function main() {
   return done(rel);
 }
 
+function passThrough(rt) {
+  if (rt === "codex") return;
+  if (rt === "antigravity") {
+    process.stdout.write(JSON.stringify({}));
+    return;
+  }
+  process.stdout.write(JSON.stringify({ continue: true }));
+}
+
 function done(rel) {
   if (rel !== null) {
+    if (runtime === "antigravity") {
+      process.stdout.write(
+        JSON.stringify({
+          decision: "deny",
+          reason: `${TAG} ${refusal(rel)}`,
+        })
+      );
+      return;
+    }
     process.stdout.write(
       JSON.stringify({
         hookSpecificOutput: {
@@ -410,8 +471,7 @@ function done(rel) {
     return;
   }
   // Defer to the normal permission flow — do NOT pre-approve.
-  if (codexRuntime) return;
-  process.stdout.write(JSON.stringify({ continue: true }));
+  passThrough(runtime);
 }
 
 /**
@@ -432,6 +492,6 @@ module.exports = { declaration, governs, SUPPORTED_VERSION };
 if (require.main === module) {
   try { main(); } catch (err) {
     failOpen("crashed before it could decide", err);
-    if (!codexRuntime) process.stdout.write(JSON.stringify({ continue: true }));
+    passThrough(runtime);
   }
 }

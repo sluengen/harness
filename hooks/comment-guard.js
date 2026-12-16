@@ -26,17 +26,29 @@ function failOpen(reason, err) {
   );
 }
 
-let codexRuntime = false;
+let runtime = "claude";
+
+function detectRuntime(input) {
+  if (Object.prototype.hasOwnProperty.call(input, "turn_id")) return "codex";
+  if (
+    Object.prototype.hasOwnProperty.call(input, "conversationId") ||
+    Object.prototype.hasOwnProperty.call(input, "toolCall") ||
+    Object.prototype.hasOwnProperty.call(input, "hookEventName")
+  ) {
+    return "antigravity";
+  }
+  return "claude";
+}
 
 /**
- * Parse the hook payload, noting whether Codex sent it.
+ * Parse the hook payload, noting which runtime sent it.
  *
  * @returns {object}
  */
 function readStdin() {
   try {
     const input = JSON.parse(require("fs").readFileSync(0, "utf8"));
-    codexRuntime = Object.prototype.hasOwnProperty.call(input, "turn_id");
+    runtime = detectRuntime(input);
     return input;
   }
   catch (err) { failOpen("could not parse the hook payload on stdin", err); return {}; }
@@ -134,6 +146,44 @@ function patchPairs(patch, cwd) {
   return pairs;
 }
 
+function toolCall(input) {
+  if (input && input.toolCall && typeof input.toolCall === "object") {
+    return {
+      tool: input.toolCall.name || "",
+      args: input.toolCall.args || {},
+    };
+  }
+  return {
+    tool: (input && input.tool_name) || "",
+    args: (input && input.tool_input) || {},
+  };
+}
+
+/**
+ * Apply a list of `[before, after]` hunks to `disk` sequentially, returning
+ * whole-file diff when every hunk matches and per-hunk pairs otherwise.
+ *
+ * @param {string} file
+ * @param {string|null} disk
+ * @param {{oldText: string, newText: string, all: boolean}[]} hunks
+ * @returns {{file: string, before: string, after: string}[]}
+ */
+function applyHunkList(file, disk, hunks) {
+  if (!hunks.length) return [];
+  if (disk === null) {
+    return hunks.map((h) => ({ file, before: h.oldText, after: h.newText }));
+  }
+  let cur = disk;
+  const fallback = [];
+  for (const h of hunks) {
+    const next = afterEdit(cur, h.oldText, h.newText, h.all);
+    if (next === null) fallback.push({ file, before: h.oldText, after: h.newText });
+    else cur = next;
+  }
+  if (fallback.length) return fallback;
+  return cur === disk ? [] : [{ file, before: disk, after: cur }];
+}
+
 /**
  * The before and after texts this tool call would produce.
  *
@@ -141,18 +191,59 @@ function patchPairs(patch, cwd) {
  * @returns {{file: string, before: string, after: string}[]}
  */
 function pairsFor(input) {
-  const ti = input.tool_input || {};
+  const { tool, args } = toolCall(input);
   const cwd = input.cwd || process.cwd();
-  if (input.tool_name === "apply_patch") return patchPairs(ti.command || "", cwd);
-  const file = String(ti.file_path || "");
+  if (tool === "apply_patch") return patchPairs(args.command || "", cwd);
+  const file = String(args.file_path || args.Path || args.TargetFile || "");
   if (!file) return [];
   const disk = readText(require("path").resolve(cwd, file));
-  if (input.tool_name === "Write") {
-    return typeof ti.content === "string" ? [{ file, before: disk || "", after: ti.content }] : [];
+  if (tool === "Write") {
+    return typeof args.content === "string" ? [{ file, before: disk || "", after: args.content }] : [];
   }
-  const oldText = String(ti.old_string || "");
-  const newText = String(ti.new_string || "");
-  const applied = disk === null ? null : afterEdit(disk, oldText, newText, ti.replace_all === true);
+  if (tool === "write_file") {
+    if (typeof args.Content !== "string") return [];
+    const after = args.Append === true && disk !== null ? disk + args.Content : args.Content;
+    return [{ file, before: disk || "", after }];
+  }
+  if (tool === "write_to_file") {
+    return typeof args.CodeContent === "string" ? [{ file, before: disk || "", after: args.CodeContent }] : [];
+  }
+  if (tool === "edit_file") {
+    const hunks = Array.isArray(args.Edits) && args.Edits.length
+      ? args.Edits.map((e) => ({
+          oldText: String((e && e.Target) || ""),
+          newText: String((e && e.Replacement) || ""),
+          all: true,
+        }))
+      : [{
+          oldText: String(args.Target || ""),
+          newText: String(args.Replacement || ""),
+          all: true,
+        }];
+    return applyHunkList(file, disk, hunks);
+  }
+  if (tool === "multi_replace_file_content") {
+    const chunks = Array.isArray(args.ReplacementChunks) ? args.ReplacementChunks : [];
+    return applyHunkList(
+      file,
+      disk,
+      chunks.map((c) => ({
+        oldText: String((c && c.TargetContent) || ""),
+        newText: String((c && c.ReplacementContent) || ""),
+        all: false,
+      }))
+    );
+  }
+  if (tool === "replace_file_content") {
+    return applyHunkList(file, disk, [{
+      oldText: String(args.TargetContent || ""),
+      newText: String(args.ReplacementContent || ""),
+      all: args.AllowMultiple === true,
+    }]);
+  }
+  const oldText = String(args.old_string || "");
+  const newText = String(args.new_string || "");
+  const applied = disk === null ? null : afterEdit(disk, oldText, newText, args.replace_all === true);
   if (applied === null) return [{ file, before: oldText, after: newText }];
   return [{ file, before: disk, after: applied }];
 }
@@ -178,35 +269,61 @@ function shown(file, cwd) {
  */
 function main() {
   const input = readStdin();
-  const tool = input.tool_name || "";
-  if (tool !== "Write" && tool !== "Edit" && tool !== "apply_patch") return done(null, codexRuntime);
+  const { tool } = toolCall(input);
+  if (
+    tool !== "Write" &&
+    tool !== "Edit" &&
+    tool !== "apply_patch" &&
+    tool !== "write_file" &&
+    tool !== "edit_file" &&
+    tool !== "write_to_file" &&
+    tool !== "replace_file_content" &&
+    tool !== "multi_replace_file_content"
+  ) {
+    return done(null, runtime);
+  }
   const detector = loadDetector();
-  if (!detector) return done(null, codexRuntime);
+  if (!detector) return done(null, runtime);
   const cwd = input.cwd || process.cwd();
   const places = [];
   for (const pair of pairsFor(input)) {
     const found = detector.addedComments(pair.file, pair.before, pair.after) || [];
     for (const f of found) places.push(`${shown(pair.file, cwd)}:${f.line}`);
   }
-  if (!places.length) return done(null, codexRuntime);
+  if (!places.length) return done(null, runtime);
   const listed = places.slice(0, 5).join(", ") + (places.length > 5 ? `, and ${places.length - 5} more` : "");
   done(
     `[COMMENT-GUARD] This edit adds ${places.length} comment(s) outside the keep-list: ${listed}. ` +
     "A comment stays only as a doc comment on a public interface, a tool directive, licence text, " +
     `or behaviour forced from outside the repo. ${detector.FIXES} Advisory only: the edit goes ahead.`,
-    codexRuntime
+    runtime
   );
 }
 
+function passThrough(rt) {
+  if (rt === "codex") return;
+  if (rt === "antigravity") {
+    process.stdout.write(JSON.stringify({}));
+    return;
+  }
+  process.stdout.write(JSON.stringify({ continue: true }));
+}
+
 /**
- * Deliver the advisory inside `hookSpecificOutput` for both hosts; when there
- * is none, Claude Code gets a pass-through object and Codex an empty stdout.
+ * Deliver the advisory for the host runtime, or its empty answer.
  *
  * @param {string|null} additionalContext
- * @param {boolean} codex
+ * @param {string} rt
  */
-function done(additionalContext, codex) {
+function done(additionalContext, rt) {
   if (additionalContext) {
+    if (rt === "antigravity") {
+      process.stdout.write(JSON.stringify({
+        decision: "allow",
+        reason: additionalContext,
+      }));
+      return;
+    }
     process.stdout.write(JSON.stringify({
       hookSpecificOutput: {
         hookEventName: "PreToolUse",
@@ -215,11 +332,10 @@ function done(additionalContext, codex) {
     }));
     return;
   }
-  if (codex) return;
-  process.stdout.write(JSON.stringify({ continue: true }));
+  passThrough(rt);
 }
 
 try { main(); } catch (err) {
   failOpen("crashed before it could decide", err);
-  if (!codexRuntime) process.stdout.write(JSON.stringify({ continue: true }));
+  passThrough(runtime);
 }

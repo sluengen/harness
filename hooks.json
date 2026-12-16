@@ -1,0 +1,75 @@
+{
+  "harness-test-lock-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/test-lock-guard.js"
+          }
+        ]
+      }
+    ]
+  },
+  "harness-prompt-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/prompt-guard.js"
+          }
+        ]
+      }
+    ]
+  },
+  "harness-workflow-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/workflow-guard.js"
+          }
+        ]
+      }
+    ]
+  },
+  "harness-comment-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/comment-guard.js"
+          }
+        ]
+      }
+    ]
+  },
+  "harness-push-target-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./hooks/push-target-guard.js"
+          }
+        ]
+      }
+    ]
+  },
+  "harness-version-drift-guard": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node ./hooks/version-drift-guard.js"
+      }
+    ]
+  }
+}
