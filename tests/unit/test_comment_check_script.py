@@ -452,6 +452,10 @@ def test_verify_fails_on_an_added_comment(tmp_path: Path) -> None:
     ("file", "source", "expected"),
     [
         ("app.js", "/** Contract.\n * CAL-123 added this.\n */\n", [2]),
+        ("app.js", "const matcher = /[/** #123 */]/;\n", []),
+        ("app.ts", "if (enabled) /[/** #123 */]/.test(value);\n", []),
+        ("app.js", "function f() { return /[/** #123 */]/; }\n", []),
+        ("app.js", "const speed = distance / /** CAL-123. */ time / scale;\n", [1]),
         ("lib.rs", "/// Contract.\n/// ADR 0022.\n", [2]),
         (
             "lib.rs",

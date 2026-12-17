@@ -41,7 +41,7 @@ const FIXES =
   "In documentation, state the contract without the number and move the history to the commit body. " +
   "If something outside the repo forces the behaviour, keep it and start it with `external:`.";
 
-const C_LIKE = { line: "//", block: true, quotes: { "'": false, '"': false, "`": true } };
+const C_LIKE = { line: "//", block: true, regexp: true, quotes: { "'": false, '"': false, "`": true } };
 
 const SYNTAX = {
   js: C_LIKE, mjs: C_LIKE, cjs: C_LIKE, jsx: C_LIKE,
@@ -75,6 +75,42 @@ function hasReference(text) {
     if (!STANDARD.has(match[1])) return true;
   }
   return false;
+}
+
+/** Find a regex literal's closing slash on the current line. */
+function regexpEnd(text, start) {
+  let inClass = false;
+  for (let i = start + 1; i < text.length; i++) {
+    const ch = text[i];
+    if (/[\r\n\u2028\u2029]/.test(ch)) break;
+    if (ch === "\\") {
+      if (/[\r\n\u2028\u2029]/.test(text[i + 1])) break;
+      i++;
+    } else if (ch === "[") inClass = true;
+    else if (ch === "]") inClass = false;
+    else if (ch === "/" && !inClass) return i + 1;
+  }
+  return start;
+}
+
+/** Track expression positions where a slash can begin a regular expression. */
+function javascriptExpressions() {
+  const control = new Set(["if", "while", "for", "with", "switch", "catch"]);
+  const operand = new Set(["return", "throw", "case", "yield", "await", "delete",
+    "typeof", "void", "new", "in", "instanceof", "of", "else", "do"]);
+  const parens = [];
+  let previous = "";
+  return {
+    canStart: true,
+    add(token) {
+      if (token === "(") parens.push(control.has(previous));
+      if (token === ")") this.canStart = parens.pop() === true;
+      else if (token !== "++" && token !== "--") {
+        this.canStart = (previous !== "." && operand.has(token)) || /^[([{},;:=!?~+*/%&|^<>-]$/.test(token);
+      }
+      previous = previous === "." && control.has(token) ? "property" : token;
+    },
+  };
 }
 
 /** Collect the first string expression of a module or definition suite. */
@@ -166,6 +202,8 @@ function scan(text, syn) {
   let heredocs = [];
   let scalarIndent = -1;
   const python = syn.python ? pythonStatements(comments) : null;
+  const javascript = syn.regexp ? javascriptExpressions() : null;
+  const jsToken = /[\p{ID_Continue}$]+|\+\+|--/uy;
   const pythonWord = /[\p{ID_Continue}]+/uy;
   const pythonQuote = /(?:[ru]|[bft]r?|r[bft])?(?=['"])/iy;
   const rustRaw = /[bc]?r(#{0,255})"/y;
@@ -313,6 +351,15 @@ function scan(text, syn) {
     const prev = i > 0 ? text[i - 1] : "\n";
     if (syn.line && text.startsWith(syn.line, i)) { lineComment(i); continue; }
     if (syn.block && text.startsWith("/*", i)) { blockComment(i); continue; }
+    if (javascript?.canStart && ch === "/") {
+      const stop = regexpEnd(text, i);
+      if (stop !== i) {
+        javascript.add("literal");
+        i = stop;
+        atLineStart = false;
+        continue;
+      }
+    }
     if (syn.hash && ch === "#") {
       const ok = syn.hash === "any" ||
         (syn.hash === "word" && /[\s;|&()]/.test(prev)) ||
@@ -369,6 +416,17 @@ function scan(text, syn) {
     if (Object.prototype.hasOwnProperty.call(syn.quotes, ch) && (!syn.yaml || /[\s:[{,-]/.test(prev))) {
       atLineStart = false;
       string(ch, syn.quotes[ch]);
+      if (javascript) javascript.add("literal");
+      continue;
+    }
+    if (ch === "\\" && !syn.hash) { i += 2; atLineStart = false; continue; }
+    if (javascript) {
+      if (/\s/.test(ch)) { i++; continue; }
+      jsToken.lastIndex = i;
+      const token = jsToken.exec(text)?.[0] || ch;
+      javascript.add(token);
+      i += token.length;
+      atLineStart = false;
       continue;
     }
     if (syn.heredoc && text.startsWith("<<", i) && text[i + 2] !== "<") {
@@ -379,7 +437,6 @@ function scan(text, syn) {
       const rest = text.slice(i, text.indexOf("\n", i) === -1 ? n : text.indexOf("\n", i));
       if (/^[|>][-+0-9]*\s*(#.*)?$/.test(rest)) scalarIndent = indent;
     }
-    if (ch === "\\" && !syn.hash) { i += 2; atLineStart = false; continue; }
     atLineStart = false;
     i++;
   }
