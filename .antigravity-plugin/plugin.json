@@ -1,7 +1,7 @@
 {
   "name": "harness",
   "displayName": "Harness",
-  "version": "41.2.0",
+  "version": "42.0.0",
   "description": "A Claude Code, Codex, and Antigravity plugin that runs your repo's delivery loop with agents: ticket to spec, test-first build, independent review, gated merge — on demand or unattended. Built on Lean principles.",
   "author": {
     "name": "sluengen",

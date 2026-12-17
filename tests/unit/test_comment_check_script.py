@@ -135,8 +135,8 @@ def test_comment_leaders_inside_strings_are_not_comments(file: str, after: str) 
     assert _lines(found) == []
 
 
-def test_python_docstrings_are_not_comments() -> None:
-    """Docstrings are strings, and out of this check's scope."""
+def test_python_docstrings_without_references_pass() -> None:
+    """A docstring can state the contract."""
     after = 'def f():\n    """Say what f is."""\n    return 1\n'
     (found,) = _detect([("app.py", "", after)])
     assert _lines(found) == []
@@ -446,3 +446,118 @@ def test_verify_fails_on_an_added_comment(tmp_path: Path) -> None:
     """Findings from the comment check fail the gate."""
     proc = _run_verify(tmp_path, 1)
     assert proc.returncode == 1, proc.stdout + proc.stderr
+
+
+@pytest.mark.parametrize(
+    ("file", "source", "expected"),
+    [
+        ("app.js", "/** Contract.\n * CAL-123 added this.\n */\n", [2]),
+        ("app.js", "const matcher = /[/** #123 */]/;\n", []),
+        ("app.ts", "if (enabled) /[/** #123 */]/.test(value);\n", []),
+        ("app.js", "function f() { return /[/** #123 */]/; }\n", []),
+        ("app.js", "const speed = distance / /** CAL-123. */ time / scale;\n", [1]),
+        ("app.js", "const of = 10; const speed = of / /** CAL-123. */ 2;\n", [1]),
+        ("app.js", "const value = { valueOf() { return 6; } } / /** CAL-123. */ 2;\n", [1]),
+        ("app.js", "const await = 10; const speed = await / /** CAL-123. */ 2;\n", [1]),
+        ("app.js", "for (const item of /[/** #123 */]/.source) {}\n", []),
+        ("app.js", "if (enabled) {} /[/** #123 */]/.test(value);\n", []),
+        ("app.js", 'function f() {}\n/[/** #123 */]/.test("x");\n', []),
+        ("app.js", 'class Example {}\n/[/** #123 */]/.test("x");\n', []),
+        ("app.js", "const await = 10; const speed = await / [/** CAL-123. */ 2][0] / 1;\n", [1]),
+        ("app.js", "async function f() { await /[/** #123 */]/; }\n", []),
+        ("app.js", "function* f() { yield /[/** #123 */]/; }\n", []),
+        ("app.js", "const f = function() {} / [/** CAL-123. */ 2][0] / 1;\n", [1]),
+        ("app.js", "const f = async () => await /[/** #123 */]/;\n", []),
+        ("app.js", "const o = { async f() { await /[/** #123 */]/; } };\n", []),
+        ("app.js", "const o = { *f() { yield /[/** #123 */]/; } };\n", []),
+        ("app.js", 'const n = 1\nfunction f() {}\n/[/** #123 */]/.test("x");\n', []),
+        ("app.ts", "const v = <number>input / /** CAL-123. */ 2;\n", [1]),
+        ("app.tsx", "const v = <div>/** CAL-123 */{/* Ordinary. */}</div>;\n", [1]),
+        ("app.jsx", "const v = <div>/** CAL-123 */</div>;\n", []),
+        ("app.js", "const v = `${1 / /** CAL-123. */ 2}`;\n", [1]),
+        ("app.js", "const broken = ;\n/** CAL-123. */\n// Ordinary.\n", [3]),
+        ("lib.rs", "/// Contract.\n/// ADR 0022.\n", [2]),
+        (
+            "lib.rs",
+            "/** Contract.\n * Example: /* outer /* inner */ end */\n * CAL-123.\n */\n"
+            "pub fn f() {}\n// Separate comment.\n",
+            [3, 6],
+        ),
+        ("lib.rs", "//! ADR-022.\n// unrelated comment\n", [1, 2]),
+        (
+            "lib.rs",
+            'const TEXT: &str = r#"A quote: "\n"#;\n/// CAL-123.\npub fn f() {}\n',
+            [3],
+        ),
+        (
+            "lib.rs",
+            'const TEXT: &[u8] = br##"A quote: "#\n/// CAL-123 is text.\n"##;\n',
+            [],
+        ),
+        (
+            "lib.rs",
+            "const QUOTE: char = '\"';\n/// CAL-123.\npub fn f<'a>(s: &'a str) {}\n",
+            [2],
+        ),
+        ("app.py", '"""Contract.\nAC-3.\n"""\n', [2]),
+        ("app.py", '\ufeff"""CAL-123."""\n', [1]),
+        ("app.py", '# external: generated\r"""CAL-123."""\r', [2]),
+        ("app.py", '# external: generated\r\n"""CAL-123."""\r\n', [2]),
+        ("app.py", 'class C:\n    """See #123."""\n', [2]),
+        ("app.py", 'def f():\n    """CAL-123."""\n', [2]),
+        ("app.pyi", 'async def f(\n    x: str,\n):\n    r"""CAL-123."""\n', [4]),
+        ("app.py", 'class C: "CAL-123"; pass\n', [1]),
+        ("app.py", 'def f():\n    ("Contract."\n     "CAL-123")\n', [3]),
+        ("app.py", 'def f():\n    x = """CAL-123."""\n', []),
+        ("app.py", 'def f():\n    f"""CAL-123."""\n    """AC-3."""\n', []),
+        ("app.py", 'def f():\n    b"CAL-123"\n', []),
+        ("app.py", 'def f():\n    """CAL-123.""" + suffix\n', []),
+        ("app.py", 'def f() -> lambda: str:\n    """CAL-123."""\n', [2]),
+        ("app.py", 'value = f"""{row["""# CAL-123"""]}"""\n', []),
+        (
+            "app.py",
+            'value = f"""{item:{width}} {f"""{row["""# CAL-123"""]}"""}"""\n'
+            'def f():\n    """AC-3."""\n',
+            [3],
+        ),
+        ("app.py", 'if True:\n    """CAL-123."""\n', []),
+        ("app.py", 'x = 1; """CAL-123."""\n', []),
+        ("app.py", '"""UTF-8, ISO-8601, SHA-256, RSA-2048, RFC-2119."""\n', []),
+        ("app.py", '"""See owner/repo#123 and app/CAL-123.md."""\n', []),
+        ("app.js", "/** See `app/CAL-123.md` and AC-3. */\n", [1]),
+        ("app.js", "/** external: CAL-123 identifies the upstream behavior. */\n", []),
+        ("lib.rs", "/// SPDX-License-Identifier: CAL-123\n", []),
+        ("app.py", '"""pragma: CAL-123."""\n', []),
+    ],
+)
+def test_added_references_in_documentation(file: str, source: str, expected: list[int]) -> None:
+    (found,) = _detect([(file, "", source)])
+    assert _lines(found) == expected
+
+
+@pytest.mark.parametrize(
+    ("file", "original", "moved", "extended", "line"),
+    [
+        (
+            "app.js",
+            "/** Contract.\n * CAL-123.\n */\nconst f = 1;\n",
+            "const g = 2;\n/** Contract.\n * CAL-123.\n */\nconst f = 2;\n",
+            "const g = 2;\n/** Contract.\n * CAL-123.\n * CAL-123.\n */\nconst f = 2;\n",
+            4,
+        ),
+        (
+            "app.py",
+            'def f():\n    """Contract.\n    CAL-123.\n    """\n    return 1\n',
+            'x = 2\ndef f():\n    """Contract.\n    CAL-123.\n    """\n    return 2\n',
+            'x = 2\ndef f():\n    """Contract.\n    CAL-123.\n'
+            '    CAL-123.\n    """\n    return 2\n',
+            5,
+        ),
+    ],
+)
+def test_documentation_uses_the_existing_reference_multiset(
+    file: str, original: str, moved: str, extended: str, line: int
+) -> None:
+    kept, added = _detect([(file, original, moved), (file, original, extended)])
+    assert _lines(kept) == []
+    assert _lines(added) == [line]

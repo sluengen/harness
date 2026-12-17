@@ -21,6 +21,7 @@ dead weight on every other task.
   design directory sits — is **standard library only**, and `mypy --strict` passes with
   no ignores.
 - Shipped JavaScript uses Node builtins and shipped siblings only. Plugin caches have no dependency install step.
+- The comment detector embeds the pinned Babel parser source and its license so both CLI forms run without an installed parser package.
 - Run shipped executables from the plugin root with `--repo <dir>` where supported. The token builder is copied once on request and becomes repo-owned.
 - The stamped `scripts/comment-check.cjs` is the only executable hydrate refreshes. It runs under plain Node with `--base`, so load `harness-config.js` only when that option is absent. Record an ADR before adding another refreshed executable.
 

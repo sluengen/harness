@@ -6680,8 +6680,8 @@ Held by direct review (ADR 0019) for AC-1 and AC-3, and by one use-probe for AC-
 
 `complex`. One detector, an advisory hook that calls it at write time, a stage in this repo's gate that calls it over the candidate's range, and an offer in `/harness:hydrate`.
 
-- **The detector**, `scripts/comment-check.js`, dependency-free CommonJS beside `harness-config.js` under `scripts/package.json`. `addedComments(file, before, after)` answers `null` for a file whose extension has no mapped syntax, and otherwise the comments `after` adds outside the keep-list, each as `{line, text}`. The extension map is the `SYNTAX` table in that file, covering the C-like family (JavaScript and TypeScript spellings), Rust, Python, TOML, shell and YAML; Markdown, HTML, CSS, JSON and Go are unmapped. Each side is lexed whole by a per-family scanner, so a comment leader inside a string, a template literal, a regex escape, a Python or TOML triple-quoted string, a shell heredoc or a YAML block scalar is text, and Python docstrings are strings. Consecutive own-line line comments join into one comment, and a block comment is one. A comment counts as added when one of its normalised lines is missing from the before-version's comment lines, compared as a multiset, so a moved comment, a re-indent and a code edit beside a trailing comment report nothing, while a rewritten comment reports at its first new line.
-- **The keep-list** is `kept()` with the `DIRECTIVE` and `LICENCE` patterns in the same file: `external:` leading the comment; a tool directive leading any of its lines (the linters', formatters', type checkers' and coverage tools' suppressions, `sourceMappingURL`, the triple-slash `<reference`, and the `size:` marker `engineering` requires); licence text or a `/*!` banner; a `/**` block or Rust `///` and `//!`; a shebang on the first line; and a Python coding cookie in the first two lines. `#:` and `//:` are not doc comments.
+- **The detector**, `scripts/comment-check.js`, is CommonJS beside `harness-config.js` under `scripts/package.json`. It embeds the pinned Babel parser and its licence, with no installed package required. `addedComments(file, before, after)` returns `null` for an extension outside the `SYNTAX` table and otherwise returns findings as `{line, text}`. JavaScript, TypeScript and JSX use parser comment spans. The other mapped families use their scanners. Normalised lines are compared as a file-wide multiset so moving or reindenting an existing comment does not add a finding.
+- **The keep-list** uses `exempt()`, `DIRECTIVE` and `LICENCE`. It keeps leading `external:`, tool directives, licence text and banners, the opening shebang and a Python coding cookie. Doc comments and Python docstrings also pass unless an unmatched line carries a ticket, decision or criterion reference outside the excluded path, qualified issue and standards forms.
 - **Gate mode** is the same file run as a command, recorded under *Interface surface*. The range is the merge base of `HEAD` and the base, to `HEAD`, read from committed objects only, so an uncommitted edit is not in it, and a rename compares against the old path. The base defaults to `branches.integration` through `harness-config.js`'s `declaredBranches`, taking `origin/<branch>` where it resolves and the local branch otherwise. An undeclared branch, an unresolvable ref, no merge base, or a directory outside a work tree each exit 2 with the reason, never 0.
 - **`scripts/verify.sh`** runs `node scripts/comment-check.js --repo . -- . ':(exclude)templates/'` as its first stage after the preflight probes. Templates are excluded because their comments are documentation a consumer receives. Exit 2 becomes the reserved 97, and any other non-zero exit is the gate's own exit.
 - **The hook**, `hooks/comment-guard.js`, tag `[COMMENT-GUARD]`, is the fourth `Write|Edit` entry in `hooks/hooks.json`. `Write` compares the file on disk, or nothing, with `content`. `Edit` applies `old_string` to `new_string` on the disk text, honouring `replace_all`, and falls back to the two fragments where the file or the old text is absent. A Codex `apply_patch` reads each `Add File` from its `+` lines and applies each `Update File` hunk to the file on disk, falling back to the hunk's own old and new lines where one does not apply. The warning names at most five `path:line` locations and a count of the rest, never comment text, then the keep-list and `FIXES`, inside `hookSpecificOutput.additionalContext`. It never refuses. It loads the detector inside a function, so a hook copied without `scripts/` fails open loudly, as do an unparseable payload and a crash. The repo's `.claude/settings.json` and `settings/harness.json` do not wire it a second time.
@@ -6692,7 +6692,7 @@ Held by `tests/unit/test_comment_check_script.py` (the detector per family, the 
 
 **Differences from the change spec.** The ticket body's line-based detection is replaced by the whole-file lexer and multiset model, and the keep-list gains `size:` and `<reference`, both by the ticket's *Design* comment. Gate mode has one exit code the design did not name, 3 for a detector that could not run, which `verify.sh` passes through as a red exit rather than as 97.
 
-**Known limitations.** The lexers are approximate, and the approximations are not symmetric. A Rust `'"'` character literal opens a string, so a later `"…//…"` on the same line reads as a comment and gate mode fails on correct code. A shell `<<name` inside arithmetic is read as a heredoc and hides every comment after it. A YAML comment indented less than a block scalar's content but more than the line opening the scalar is read as scalar text. A Codex patch's `*** Move to:` line ends the file it renames, so that file's hunks go unread. A joined comment passes whole when any of its lines leads with a tool directive or its first line leads with `external:`, and `copyright` anywhere in a comment counts as licence text. Only the Rust case refuses correct work, and only in a gate that opts in. Its escapes are a pathspec exclusion or `'\"'`.
+**Known limitations.** The lexers are approximate, and the approximations are not symmetric. A shell `<<name` inside arithmetic is read as a heredoc and hides every comment after it. A YAML comment indented less than a block scalar's content but more than the line opening the scalar is read as scalar text. A Codex patch's `*** Move to:` line ends the file it renames, so that file's hunks go unread. A joined comment passes whole when any of its lines leads with a tool directive or its first line leads with `external:`, and `copyright` anywhere in a comment counts as licence text.
 
 **Version class.** The test is whether a call that used to complete now blocks, or the reverse. The hook only advises, the gate stage runs in this repo's own gate, and the hydrate offer writes nothing, so nothing a consumer runs is refused that was not refused before. The candidate carries `37.11.0` against the released `37.10.0`, and this review raises nothing.
 
@@ -7126,6 +7126,28 @@ The plugin retires the workflow-location advisory. The hook registrations in
 advisory delivery, fail-open, and module-type tests retain their coverage of
 those hooks. `tests/unit/test_landing_page_inventory.py` derives the public
 hook inventory from the tracked tree.
+
+### #880: the comment check reads numbered history in documentation
+
+`scripts/comment-check.js` reports the first added reference-bearing line in a
+documentation unit. Rust documentation runs stay separate from ordinary
+comments and the block scanner honours nested delimiters. Python recognises the
+opening string expression of a module, class or function. The hook and both CLI
+forms share the remedy to state the contract without the number and put the
+history in the commit body.
+
+JavaScript, TypeScript and JSX use the bundled Babel parser's comment spans.
+Where syntax recovery produces no spans, the lightweight scanner still checks
+ordinary comments and the documentation rule is skipped on that side of the
+comparison. The stamped copy keeps the byte-for-byte shape described in #857.
+
+Held by `tests/unit/test_comment_check_script.py`,
+`tests/unit/test_comment_check_copy_runs_standalone.py` and
+`tests/unit/test_comment_guard_hook.py`. The parser and fallback follow the
+operator's design decision on #880.
+
+**Version class.** Major, `42.0.0`. The stamped CLI now exits 1 for a range
+adding numbered documentation that previously passed.
 
 ## Cross-references
 

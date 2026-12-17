@@ -99,7 +99,7 @@ Declarative files default to 1.5× the hard limit, declared as a linter override
 - Maintain the declared layer separation: no business logic in transport, no transport concepts in services, no queries outside the data layer.
 - Extract on the third strike; twice is coincidence. A permission check or domain rule that must stay in sync extracts on the *second* copy. A comment admitting a unit "mirrors" a sibling is the third strike on its own.
 - Top-level units compose; they do not inline 500 lines of rendering.
-- A comment says what is true and why it holds, in the present tense; how the code came to be belongs in the commit body, the decision record or the as-built record. The test: if the history had been different but the rule the same, would this comment change? If so, it is diary. A comment keeps only a contract on a public interface, behaviour forced by something outside the repo, or licence text.
+- A comment says what is true and why it holds, in the present tense. Keep public interface documentation, tool directives, licence text and externally forced behaviour marked with `external:`. State the contract in doc comments and Python docstrings without ticket, decision or acceptance-criterion references. Record the history in the commit body.
 
 Load [`references/untrusted-fetch.md`](references/untrusted-fetch.md) when fetching a URL derived from user input or page-declared content.
 

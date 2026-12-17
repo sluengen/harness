@@ -271,7 +271,7 @@ function main() {
   const listed = places.slice(0, 5).join(", ") + (places.length > 5 ? `, and ${places.length - 5} more` : "");
   protocol.advisory(
     `[COMMENT-GUARD] This edit adds ${places.length} comment(s) outside the keep-list: ${listed}. ` +
-    "A comment stays only as a doc comment on a public interface, a tool directive, licence text, " +
+    "Keep public interface documentation, tool directives, licence text, " +
     `or behaviour forced from outside the repo. ${detector.FIXES} Advisory only: the edit goes ahead.`,
     runtime
   );

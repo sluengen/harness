@@ -112,3 +112,18 @@ def test_an_unresolvable_base_exits_two_from_both(tmp_path: Path) -> None:
     """A base the runner never fetched exits 2 from the copy, as from the plugin's detector."""
     repo = _consumer(tmp_path)
     assert _exits(repo, "origin/dev") == (2, 2)
+
+
+def test_a_range_adding_a_docstring_reference_fails_both(tmp_path: Path) -> None:
+    repo = _consumer(tmp_path)
+    _commit(repo, {"app.py": '"""Contract.\nCAL-123.\n"""\n'}, "add")
+    assert _exits(repo, "dev") == (1, 1)
+
+
+def test_regex_text_passes_and_real_comments_fail_both(tmp_path: Path) -> None:
+    repo = _consumer(tmp_path)
+    _commit(repo, {"app.js": "const f = async () => await /[/** #123 */]/;\n"}, "regex")
+    assert _exits(repo, "dev") == (0, 0)
+    _git(repo, "branch", "after-regex")
+    _commit(repo, {"division.js": "const speed = distance / /** CAL-123. */ time;\n"}, "division")
+    assert _exits(repo, "after-regex") == (1, 1)
