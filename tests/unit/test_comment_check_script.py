@@ -461,6 +461,12 @@ def test_verify_fails_on_an_added_comment(tmp_path: Path) -> None:
         ("app.js", "const await = 10; const speed = await / /** CAL-123. */ 2;\n", [1]),
         ("app.js", "for (const item of /[/** #123 */]/.source) {}\n", []),
         ("app.js", "if (enabled) {} /[/** #123 */]/.test(value);\n", []),
+        ("app.js", 'function f() {}\n/[/** #123 */]/.test("x");\n', []),
+        ("app.js", 'class Example {}\n/[/** #123 */]/.test("x");\n', []),
+        ("app.js", "const await = 10; const speed = await / [/** CAL-123. */ 2][0] / 1;\n", [1]),
+        ("app.js", "async function f() { await /[/** #123 */]/; }\n", []),
+        ("app.js", "function* f() { yield /[/** #123 */]/; }\n", []),
+        ("app.js", "const f = function() {} / [/** CAL-123. */ 2][0] / 1;\n", [1]),
         ("lib.rs", "/// Contract.\n/// ADR 0022.\n", [2]),
         (
             "lib.rs",

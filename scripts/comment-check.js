@@ -101,33 +101,64 @@ function regexpEnd(text, start) {
 /** Track expression positions where a slash can begin a regular expression. */
 function javascriptExpressions() {
   const control = new Set(["if", "while", "for", "with", "switch", "catch"]);
-  const operand = new Set(["return", "throw", "case", "yield", "await", "delete",
+  const operand = new Set(["return", "throw", "case", "delete",
     "typeof", "void", "new", "in", "instanceof", "else", "do"]);
-  const blockIntroducer = new Set(["", "statement)", "statement}", "else", "do", "try", "finally", ";"]);
+  const statementStart = new Set(["", "statement)", "statement{", "statement}", "else", "do", ";"]);
+  const declarationStart = new Set([...statementStart, "export", "default", "statement async"]);
   const parens = [];
   const braces = [];
+  const definitions = [];
+  const functions = [];
   let previous = "";
   return {
     canStart: true,
     add(token) {
+      if ((token === "function" || token === "class") && previous !== ".") {
+        definitions.push({
+          kind: token,
+          declaration: declarationStart.has(previous),
+          async: previous === "async" || previous === "statement async",
+          generator: false,
+          parens: parens.length,
+          braces: braces.length,
+        });
+      }
+      const definition = definitions.at(-1);
+      if (token === "*" && previous === "function" && definition) definition.generator = true;
       if (token === "(") parens.push(control.has(previous) ? previous : "");
-      if (token === "{") braces.push(blockIntroducer.has(previous));
+      if (token === "{") {
+        const beginsDefinition = definition?.parens === parens.length && definition.braces === braces.length;
+        const body = beginsDefinition ? definitions.pop() : null;
+        const functionBody = body?.kind === "function";
+        const statement = body?.declaration ?? (statementStart.has(previous) || previous === "try" || previous === "finally");
+        if (functionBody) functions.push(body);
+        braces.push({ statement, functionBody });
+        this.canStart = true;
+        previous = body || statement ? "statement{" : token;
+        return;
+      }
       if (token === ")") {
         this.canStart = Boolean(parens.pop());
         previous = this.canStart ? "statement)" : token;
         return;
       }
       if (token === "}") {
-        this.canStart = braces.pop() === true;
+        const body = braces.pop();
+        if (body?.functionBody) functions.pop();
+        this.canStart = body?.statement === true;
         previous = this.canStart ? "statement}" : token;
         return;
       }
       if (token !== "++" && token !== "--") {
         const forOf = token === "of" && parens.at(-1) === "for" && !this.canStart;
-        this.canStart = (previous !== "." && (operand.has(token) || forOf)) ||
-          /^[([{,;:=!?~+*/%&|^<>-]$/.test(token);
+        const scope = functions.at(-1);
+        const contextual = (token === "await" && scope?.async) || (token === "yield" && scope?.generator);
+        this.canStart = (previous !== "." && (operand.has(token) || forOf || contextual)) ||
+          /^[([,;:=!?~+*/%&|^<>-]$/.test(token);
       }
-      previous = previous === "." && control.has(token) ? "property" : token;
+      if (previous === "." && control.has(token)) previous = "property";
+      else if (token === "async" && declarationStart.has(previous)) previous = "statement async";
+      else previous = token;
     },
   };
 }
