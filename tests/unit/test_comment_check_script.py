@@ -453,6 +453,12 @@ def test_verify_fails_on_an_added_comment(tmp_path: Path) -> None:
     [
         ("app.js", "/** Contract.\n * CAL-123 added this.\n */\n", [2]),
         ("lib.rs", "/// Contract.\n/// ADR 0022.\n", [2]),
+        (
+            "lib.rs",
+            "/** Contract.\n * Example: /* outer /* inner */ end */\n * CAL-123.\n */\n"
+            "pub fn f() {}\n// Separate comment.\n",
+            [3, 6],
+        ),
         ("lib.rs", "//! ADR-022.\n// unrelated comment\n", [1, 2]),
         ("app.py", '"""Contract.\nAC-3.\n"""\n', [2]),
         ("app.py", '\ufeff"""CAL-123."""\n', [1]),

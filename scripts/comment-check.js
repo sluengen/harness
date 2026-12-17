@@ -210,9 +210,23 @@ function scan(text, syn) {
     i = stop;
   };
 
-  const blockComment = (offset) => {
+  const blockEnd = (offset) => {
+    if (syn.rust) {
+      const delimiter = /\/\*|\*\//g;
+      delimiter.lastIndex = offset + 2;
+      let depth = 1;
+      for (let match; (match = delimiter.exec(text));) {
+        depth += match[0] === "/*" ? 1 : -1;
+        if (depth === 0) return delimiter.lastIndex;
+      }
+      return n;
+    }
     const close = text.indexOf("*/", offset + 2);
-    const stop = close === -1 ? n : close + 2;
+    return close === -1 ? n : close + 2;
+  };
+
+  const blockComment = (offset) => {
+    const stop = blockEnd(offset);
     const body = text.slice(offset, stop);
     const parts = body.split("\n").map((raw, k) => ({ line: line + k, raw: raw.replace(/\r$/, "") }));
     const doc = body.startsWith("/**") && !body.startsWith("/**/");
