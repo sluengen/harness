@@ -19,9 +19,8 @@ process:
    is unconfirmed or too big for one change becomes a proposal first — options,
    a recommendation, a decision — and an accepted proposal spawns the tickets
    that build it (`/propose`).
-2. **Build.** `/build` takes a ticket onto its own branch in its own worktree,
-   grounds the spec against the code as it is, locks the tests, and builds
-   against them test-first.
+2. **Build.** `/build` grounds the spec in the current code, locks the tests,
+   and builds against them test-first.
 3. **Review.** A separate agent in a fresh context reviews the diff against the
    spec and runs the gate itself. It returns **PASS**, **FAIL** (back to the
    builder, for a bounded number of cycles) or **DEFER** (held for you). On PASS
@@ -64,8 +63,7 @@ minutes — and put landing on a timetable:
 
 With no `cadence:` declared none of this applies, and nothing parks.
 
-A small fix skips the ticket. Ask for it and it gets the same worktree and the
-same gate.
+A small fix skips the ticket and still runs the gate.
 
 ## How it decides
 
@@ -97,7 +95,7 @@ reads its output before claiming anything complete.
 | **Workflows** | 9 | The lifecycle entry points — see below |
 | **Craft skills** | 8 | `engineering`, `architecture`, `authoring`, `review-discipline`, `worktree-isolation`, `work-discovery`, `tracker`, `design-system` — loaded by task, not all at once |
 | **Agent roles** | 5 | `dev`, `reviewer`, `architect`, `steward`, `harness-audit` |
-| **Hooks** | 6 | One refuses: an edit to a test file while the run has locked its tests. Five advise: injection-shaped content on write, a source edit on the default branch or outside a worktree, a comment an edit adds outside the keep-list, a push aimed at a branch the repo declares, and a session started on a plugin version behind the published one |
+| **Hooks** | 5 | One refuses: an edit to a test file while the run has locked its tests. Four advise: injection-shaped content on write, a comment an edit adds outside the keep-list, a push aimed at a branch the repo declares, and a session started on a plugin version behind the published one |
 
 The hooks are a backstop, not the assurance. The assurance is the repo's gate,
 run and read by an agent in the run, plus the independent review. Branch protection and

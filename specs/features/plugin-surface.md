@@ -1,7 +1,7 @@
 ---
 feature: plugin-surface
 status: implemented
-last_updated: 2026-11-15
+last_updated: 2026-12-17
 ---
 
 # The plugin surface
@@ -646,7 +646,7 @@ consumer's vendored copy keeps working — it resolves a gate, runs it, and writ
 marker no surviving hook reads — so the cost of the transition is a redundant hop and
 dead files, not a red gate (#629).
 
-**One hook refuses and five advise, and none reads a verdict:**
+**The test lock refuses edits. The other registered hooks advise.**
 
 - `test-lock-guard.js` (PreToolUse: `Write`|`Edit`, and Codex's `apply_patch`) refuses
   an edit to a file the repo's declared `paths.tests` roots and its optional
@@ -660,8 +660,7 @@ dead files, not a red gate (#629).
   the repo declares under `branches:`, read through the shared reader, and lets it
   through. It reads the intercepted call, the working directory git resolves for it,
   and the declaration — no marker, no ref state, no verdict.
-- `prompt-guard.js` and `workflow-guard.js` advise on injection-shaped writes and
-  out-of-worktree source edits.
+- `prompt-guard.js` advises on injection-shaped writes.
 - `comment-guard.js` (PreToolUse: `Write`|`Edit`, and Codex's `apply_patch`) **warns**
   when an edit adds a comment outside the keep-list, naming paths and line numbers
   and the fix, and lets it through. It reads the payload and the file on disk, and
@@ -678,7 +677,7 @@ the bare and `git -C` forms, and three `+refspec` ones — which are host-native
 survived the deletion untouched.
 
 The public `docs/index.html` companion states the same boundary in its Hooks lede:
-one refuses, five advise; the refusal is the test lock and it rests on what the run
+the refusal is the test lock and it rests on what the run
 declared about itself, never on a branch name granting an exemption; and the assurance
 is the declared gate plus the independent review rather than the hooks.
 `skills/design-system/assets/01-voice/README.md` records that plain, mechanism-first copy
@@ -688,9 +687,9 @@ inventory guard holds names and counts to the tracked tree; reviewers, rather th
 prose predicate, hold narrative accuracy — and at this review that lede was the one
 place where #621 moved the guarded count and left the sentence beside it standing.
 
-The same `hooks/hooks.json` serves both hosts. The PreToolUse scripts normalize Claude Code's `tool_name` / `tool_input` and Codex's corresponding payload before evaluating the request. **Every advisory's warning is delivered inside `hookSpecificOutput` on both hosts, unified at #688.** Before that fix, `prompt-guard.js`, `workflow-guard.js` and `push-target-guard.js` wrote the nested `hookSpecificOutput.additionalContext` envelope for Codex only and handed Claude Code a top-level `additionalContext` beside `continue: true` — a position Claude Code discards on a `PreToolUse` hook, so none of the three ever reached a live Claude Code session (measured at `13.0.0`/`43bc401`; `test-lock-guard.js`'s refusal was already immune to this, since its refusal always wrote the nested shape). The fix drops `continue` from the warning branch entirely, on both hosts — it defaults to true when absent, so the omission changes nothing a host reads — leaving one warning shape rather than two. `tests/unit/test_advisory_hook_delivery_shape.py` derives the expected envelope from `test-lock-guard.js`'s own refusal rather than asserting a remembered constant, so a future host change that moves the contract carries this module with it. A benign Codex request and every Codex fail-open catch path still exit successfully with no stdout, rather than emitting the unsupported `{continue:true}` response; a benign Claude Code request still gets a bare `{"continue": true}`. `prompt-guard.js` and `workflow-guard.js` also read Codex `apply_patch` requests from `tool_input.command`.
+The same `hooks/hooks.json` serves both hosts. The PreToolUse scripts normalize Claude Code's `tool_name` / `tool_input` and Codex's corresponding payload before evaluating the request. **Every advisory's warning is delivered inside `hookSpecificOutput` on both hosts, unified at #688.** Before that fix, `prompt-guard.js`, `workflow-guard.js` and `push-target-guard.js` wrote the nested `hookSpecificOutput.additionalContext` envelope for Codex only and handed Claude Code a top-level `additionalContext` beside `continue: true` — a position Claude Code discards on a `PreToolUse` hook, so none of the three ever reached a live Claude Code session (measured at `13.0.0`/`43bc401`; `test-lock-guard.js`'s refusal was already immune to this, since its refusal always wrote the nested shape). The fix drops `continue` from the warning branch entirely, on both hosts — it defaults to true when absent, so the omission changes nothing a host reads — leaving one warning shape rather than two. `tests/unit/test_advisory_hook_delivery_shape.py` derives the expected envelope from `test-lock-guard.js`'s own refusal rather than asserting a remembered constant, so a future host change that moves the contract carries this module with it. A benign Codex request and every Codex fail-open catch path still exit successfully with no stdout, rather than emitting the unsupported `{continue:true}` response; a benign Claude Code request still gets a bare `{"continue": true}`. `prompt-guard.js` also reads Codex `apply_patch` requests from `tool_input.command`.
 
-`workflow-guard.js`'s own probes carried a second, unrelated bug past the same envelope fix: until #710 (`2039289a`), its `git()` helper ran `execSync` with no `cwd`, so `rev-parse --abbrev-ref HEAD` and the worktree probes answered for the hook process's own working directory — the session's checkout — never for the edited file's. The ordinary shape here is a session standing in the main checkout while every edit lands in a task worktree beside it, so an isolated edit drew "you are on 'main'" on the first edit of every run, and the reverse — an edit to the shared checkout from a session standing in a worktree — drew nothing. The fix takes the directory as a parameter (`git(dir, args)`, `execFileSync`) and resolves it per edited path: the file's nearest existing ancestor, since a `Write` may name directories that do not exist yet, the same rule `test-lock-guard.js` already used. One call site computes it and every probe (`offPipeline`) reads through that parameter, so a caller added later inherits the fix rather than repeating it. `push-target-guard.js` needed no matching change — its subject is a `Bash` command, whose location is the payload's own `cwd` already. One case the old code decided by the session's checkout is now decided by the edited file's: a file outside any git repository draws no advisory, whatever checkout the session stands in. `tests/unit/test_workflow_guard_hook.py` exercises both directions, a new directory in each checkout, a relative `apply_patch` path resolved against the payload's `cwd`, and the outside-any-repository case.
+Before retirement in #878, `workflow-guard.js`'s own probes carried a second, unrelated bug past the same envelope fix: until #710 (`2039289a`), its `git()` helper ran `execSync` with no `cwd`, so `rev-parse --abbrev-ref HEAD` and the worktree probes answered for the hook process's own working directory — the session's checkout — never for the edited file's. The ordinary shape here is a session standing in the main checkout while every edit lands in a task worktree beside it, so an isolated edit drew "you are on 'main'" on the first edit of every run, and the reverse — an edit to the shared checkout from a session standing in a worktree — drew nothing. The fix takes the directory as a parameter (`git(dir, args)`, `execFileSync`) and resolves it per edited path: the file's nearest existing ancestor, since a `Write` may name directories that do not exist yet, the same rule `test-lock-guard.js` already used. One call site computes it and every probe (`offPipeline`) reads through that parameter, so a caller added later inherits the fix rather than repeating it. `push-target-guard.js` needed no matching change — its subject is a `Bash` command, whose location is the payload's own `cwd` already. One case the old code decided by the session's checkout is now decided by the edited file's: a file outside any git repository draws no advisory, whatever checkout the session stands in. The retired `tests/unit/test_workflow_guard_hook.py` exercised both directions, a new directory in each checkout, a relative `apply_patch` path resolved against the payload's `cwd`, and the outside-any-repository case.
 
 `push-target-guard.js`, `plugin-version.js` and `comment-check.js`'s gate mode resolve `branches:` through
 `scripts/harness-config.js`, and `test-lock-guard.js` resolves `paths.tests` and,
@@ -7109,6 +7108,24 @@ Held by `tests/unit/test_train_attribute_script.py`: a path in only a park branc
 ### The cycle's version class: major, raised to `41.0.0`, for #873
 
 `train-attribute.js --park` was refused at exit 64 as an unknown argument and now answers; `--branch park/<name>=<ref>` answered at exit 0 and is now usage at exit 64; and `named` gains a `park` key. A call that used to be refused and now succeeds, or the reverse, is a changed refusal reason (`review-discipline` → `references/certifying.md` → *The version class*). The counter-argument is that the script runs from the plugin root and its only shipped caller, `train.md` step 11, passes `--park` in this release and never passed a park name through `--branch`. #868 met the same argument for this script and was raised major. The candidate carried `40.1.0` against the released `40.0.0`, and this review raised the four homes in `scripts/plugin-version.js`'s `CANDIDATES` to `41.0.0`.
+
+### #878: Native checkout isolation and hook retirement
+
+`skills/worktree-isolation/SKILL.md` under *Creating the worktree* reuses a
+host-provided isolated checkout, including a dedicated hosted clone. A fresh
+build checks the fetched integration tip before grounding the spec, and a
+session in a shared checkout creates a Git worktree at the intended commit.
+`skills/build/SKILL.md` sets up isolation before grounding and cuts the task
+branch afterward. Handoffs and resumes use the task commit. Under *Cleanup*,
+the host manages its worktrees and the run checks manually created worktrees
+for unsaved work before removal.
+
+The plugin retires the workflow-location advisory. The hook registrations in
+`hooks/hooks.json`, `hooks.json`, `settings/harness.json`, and
+`.claude/settings.json` carry the surviving hooks. The host compatibility,
+advisory delivery, fail-open, and module-type tests retain their coverage of
+those hooks. `tests/unit/test_landing_page_inventory.py` derives the public
+hook inventory from the tracked tree.
 
 ## Cross-references
 

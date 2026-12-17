@@ -51,32 +51,6 @@ def test_prompt_guard_reads_apply_patch_and_returns_codex_context() -> None:
     assert "continue" not in output
 
 
-def test_workflow_guard_reads_apply_patch_paths_and_returns_codex_context(
-    tmp_path,
-) -> None:
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    subprocess.run(
-        ["git", "init", "-q", "--initial-branch=main", str(repo)], check=True
-    )
-    payload = {
-        "turn_id": "turn-2",
-        "tool_name": "apply_patch",
-        "tool_input": {
-            "command": "*** Begin Patch\n*** Add File: app.py\n+print('hello')\n*** End Patch"
-        },
-    }
-
-    proc = _run("workflow-guard.js", payload, cwd=repo)
-
-    assert proc.returncode == 0, proc.stderr
-    output = json.loads(proc.stdout)
-    specific = output["hookSpecificOutput"]
-    assert specific["hookEventName"] == "PreToolUse"
-    assert "WORKFLOW-GUARD" in specific["additionalContext"]
-    assert "continue" not in output
-
-
 @pytest.mark.parametrize("hook", ["push-target-guard.js"])
 def test_benign_codex_bash_has_a_clean_empty_pass_through(hook: str, tmp_path) -> None:
     payload = {
@@ -96,7 +70,6 @@ def test_benign_codex_bash_has_a_clean_empty_pass_through(hook: str, tmp_path) -
     ("hook", "anchor"),
     [
         ("prompt-guard.js", "  const input = readStdin();"),
-        ("workflow-guard.js", "  const input = readStdin();"),
         ("push-target-guard.js", "  const input = readStdin();"),
         ("comment-guard.js", "  const input = readStdin();"),
     ],

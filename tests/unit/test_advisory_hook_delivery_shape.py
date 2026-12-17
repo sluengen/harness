@@ -88,13 +88,7 @@ def _run(
     cwd: Path | None = None,
     tmpdir: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
-    """Run ``hook`` over ``payload``; ``TMPDIR`` is isolated per call by default.
-
-    ``workflow-guard.js`` keeps a 4h debounce marker under ``TMPDIR``, scoped by a
-    digest of the process CWD. Two calls from one fixture would otherwise share
-    the marker and the second would go silent — which reads exactly like the
-    defect under test.
-    """
+    """Run the hook with an optional isolated temporary directory."""
     env = dict(os.environ)
     if tmpdir is not None:
         env["TMPDIR"] = str(tmpdir)
@@ -201,18 +195,6 @@ def _prompt_guard_case(tmp_path: Path, *, trip: bool) -> dict[str, object]:
     }
 
 
-def _workflow_guard_case(tmp_path: Path, *, trip: bool) -> dict[str, object]:
-    """Editing source on the default branch trips; a markdown file never does.
-
-    ``NON_SOURCE`` short-circuits ahead of every git probe, so the benign case is
-    the same repository with a different path — one difference between the two.
-    """
-    return {
-        "tool_name": "Write",
-        "tool_input": {"file_path": "app.py" if trip else "notes.md"},
-    }
-
-
 def _push_target_guard_case(tmp_path: Path, *, trip: bool) -> dict[str, object]:
     branch = "dev" if trip else "scratch/experiment"
     return {
@@ -234,7 +216,6 @@ def _comment_guard_case(tmp_path: Path, *, trip: bool) -> dict[str, object]:
 #: ``(hook, case builder, the tag its advisory carries)``.
 ADVISORIES = [
     ("prompt-guard.js", _prompt_guard_case, "PROMPT-GUARD"),
-    ("workflow-guard.js", _workflow_guard_case, "WORKFLOW-GUARD"),
     ("push-target-guard.js", _push_target_guard_case, "PUSH-TARGET-GUARD"),
     ("comment-guard.js", _comment_guard_case, "COMMENT-GUARD"),
 ]
@@ -261,19 +242,11 @@ def _advisory_run(
     hook: str, builder, tmp_path: Path, *, trip: bool, codex: bool
 ) -> subprocess.CompletedProcess[str]:
     repo = _fixture_repo(tmp_path, "subject")
-    # One marker directory per host branch. ``workflow-guard.js`` debounces for 4h
-    # on a marker scoped by a digest of the CWD, and a test that runs both hosts
-    # against one repository would otherwise get a *silent* second call — which
-    # reads exactly like the defect under test. Scaffolding, not a second
-    # difference in the pair: the subject is the ``turn_id``.
     marker = tmp_path / ("markers-codex" if codex else "markers-claude")
     marker.mkdir(exist_ok=True)
     payload = dict(builder(repo, trip=trip))
     if codex:
         payload["turn_id"] = "turn-688"
-    if hook == "workflow-guard.js":
-        rel = payload["tool_input"]["file_path"]  # type: ignore[index]
-        payload["tool_input"] = {"file_path": str(repo / str(rel))}  # type: ignore[index]
     return _run(hook, payload, cwd=repo, tmpdir=marker)
 
 

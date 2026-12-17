@@ -57,10 +57,6 @@
           {
             "type": "command",
             "command": "node .claude/hooks/prompt-guard.js"
-          },
-          {
-            "type": "command",
-            "command": "node .claude/hooks/workflow-guard.js"
           }
         ]
       },

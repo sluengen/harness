@@ -29,8 +29,7 @@ Two classes of swallow site, and only one of them reports:
   wrapper). These must report.
 * **Class B** — best-effort writes and probes, legitimately swallowed and already
   carrying explanatory comments from THE-49 (debounce markers, the
-  context-monitor state cache, ``statSync`` on a missing transcript,
-  ``workflow-guard``'s ``git()`` returning ``""``). These must stay silent — a
+  context-monitor state cache, ``statSync`` on a missing transcript). These must stay silent — a
   write failure on an advisory debounce marker is genuinely nothing to report,
   and reporting it would emit noise on every tool call.
 
@@ -137,7 +136,6 @@ _CLASS_A_TRY = re.compile(r"readFileSync\s*\(\s*0\b|\bmain\s*\(\s*\)|\brequire\s
 #: while a classifier degraded to "nothing is Class A" fails every entry.
 _EXPECTED_CLASS_A = {
     "prompt-guard.js": 2,          # readStdin + the main() wrapper it gained in #303
-    "workflow-guard.js": 1,        # the main() wrapper (stdin is read inside main)
     # readStdin + the main() wrapper (#436) + the shared reader's load (#537).
     # Unchanged by #621: the guard shrank from 1,143 lines to an advisory, but
     # its three sites are the same three, and the repository probe it kept is
@@ -168,7 +166,6 @@ _HOOKS_WITH_CLASS_B = {
     # The git probes and the run-state read are decision inputs: "no repo",
     # "no run", "not in the base tree" are the answers it exists to act on.
     "test-lock-guard.js",
-    "workflow-guard.js",
     "push-target-guard.js",
     "version-drift-guard.js",
     "comment-guard.js",

@@ -141,23 +141,6 @@ def _probe_prompt_guard(fixture: Path, tmp_path: Path) -> bool:
     return "[PROMPT-GUARD]" in _advisory_context(out)
 
 
-def _probe_workflow_guard(fixture: Path, tmp_path: Path) -> bool:
-    """Designed behaviour: warn on a source write while on the default branch."""
-    for cmd in (
-        ["git", "init", "--initial-branch=main"],
-        ["git", "config", "user.email", "t@example.com"],
-        ["git", "config", "user.name", "t"],
-    ):
-        subprocess.run(cmd, cwd=fixture, capture_output=True, check=True)
-    _, out, _ = _run(
-        "workflow-guard.js",
-        {"tool_name": "Write", "tool_input": {"file_path": "src/app.ts"}},
-        fixture,
-        tmp_path,
-    )
-    return "[WORKFLOW-GUARD]" in _advisory_context(out)
-
-
 def _init_repo(fixture: Path, branch: str) -> None:
     """Make ``fixture`` a real repository with one commit, on ``branch``.
 
@@ -320,7 +303,6 @@ def _probe_comment_guard(fixture: Path, tmp_path: Path) -> bool:
 #: rather than "it exited 0" — the distinction AC-1 turns on.
 _PROBES = {
     "prompt-guard.js": _probe_prompt_guard,
-    "workflow-guard.js": _probe_workflow_guard,
     "push-target-guard.js": _probe_push_target_guard,
     "test-lock-guard.js": _probe_test_lock_guard,
     "version-drift-guard.js": _probe_version_drift_guard,
