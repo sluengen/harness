@@ -14,9 +14,9 @@
  * block scalar is text.
  *
  * A comment passes when it starts `external:`, when any line starts with a tool
- * directive, when it carries licence text, when the language marks it lexically
- * as a doc comment (`/**`, Rust `///` and `//!`), or when it is a shebang or a
- * Python coding cookie.
+ * directive, when it carries licence text, or when it is a shebang or a Python
+ * coding cookie. Doc comments (`/**`, Rust `///` and `//!`) and Python docstrings
+ * pass unless an added line carries a ticket, decision or criterion reference.
  *
  * Usage, from the repository root or with `--repo`:
  *
@@ -38,6 +38,7 @@ const FIXES =
   "If it says what the code does, rename or extract until the code says it. " +
   "If it defends a workaround, fix the cause. " +
   "If it tells how the code came to be, move it to the commit body. " +
+  "In documentation, state the contract without the number and move the history to the commit body. " +
   "If something outside the repo forces the behaviour, keep it and start it with `external:`.";
 
 const C_LIKE = { line: "//", block: true, quotes: { "'": false, '"': false, "`": true } };
@@ -46,8 +47,8 @@ const SYNTAX = {
   js: C_LIKE, mjs: C_LIKE, cjs: C_LIKE, jsx: C_LIKE,
   ts: C_LIKE, tsx: C_LIKE, mts: C_LIKE, cts: C_LIKE,
   rs: { line: "//", block: true, quotes: { '"': true }, rust: true },
-  py: { hash: "any", triple: true, quotes: { "'": false, '"': false }, cookie: true },
-  pyi: { hash: "any", triple: true, quotes: { "'": false, '"': false }, cookie: true },
+  py: { hash: "any", python: true, cookie: true },
+  pyi: { hash: "any", python: true, cookie: true },
   toml: { hash: "any", triple: true, quotes: { "'": false, '"': false }, rawSingle: true },
   sh: { hash: "word", quotes: { "'": true, '"': true }, heredoc: true, rawSingle: true },
   bash: { hash: "word", quotes: { "'": true, '"': true }, heredoc: true, rawSingle: true },
@@ -64,6 +65,66 @@ const DIRECTIVE = new RegExp(
 );
 
 const LICENCE = /SPDX-License-Identifier:|\bcopyright\b|@license|@preserve/i;
+const STANDARD = new Set(["ASCII", "ECMA", "FIPS", "IEEE", "IEC", "ISO", "MD", "NIST", "PEP", "RFC", "RSA", "SHA", "TLS", "UCS", "UTF"]);
+const PATH_TEXT = /(?:[\w.~-]*[\\/])+[\w.#~%+-]+|\b[\w-]+\.[a-z][\w]*(?:#\d+)?\b/gi;
+const REFERENCE = /(?<![\w#-])(?:([A-Z][A-Z0-9]*)-\d+|ADR[ \t]+\d+|#\d+)(?![\w-])/g;
+
+/** Whether a documentation line contains a reference outside paths and standards. */
+function hasReference(text) {
+  for (const match of text.replace(PATH_TEXT, " ").matchAll(REFERENCE)) {
+    if (!STANDARD.has(match[1])) return true;
+  }
+  return false;
+}
+
+/** Collect the first string expression of a module or definition suite. */
+function pythonStatements(comments) {
+  let opening = true;
+  let depth = 0;
+  let tokens = [];
+
+  const finish = () => {
+    if (!tokens.length) return;
+    if (opening) {
+      let start = 0;
+      let end = tokens.length;
+      while (tokens[start] === "(" && tokens[end - 1] === ")") { start++; end--; }
+      const literals = tokens.slice(start, end);
+      if (literals.length && literals.every((token) => token.parts)) {
+        const first = literals[0];
+        const byLine = new Map();
+        for (const literal of literals) {
+          for (const { line, raw } of literal.parts) {
+            byLine.set(line, byLine.has(line) ? byLine.get(line) + raw : raw);
+          }
+        }
+        comments.push({
+          start: first.parts[0].line, offset: first.offset, opener: "",
+          doc: "python", parts: Array.from(byLine, ([line, raw]) => ({ line, raw })),
+        });
+      }
+    }
+    opening = false;
+    tokens = [];
+  };
+
+  return {
+    newline() { if (depth === 0) finish(); },
+    add(token) {
+      if (token === ":" && depth === 0 &&
+          (tokens[0] === "def" || tokens[0] === "class" ||
+            (tokens[0] === "async" && tokens[1] === "def"))) {
+        opening = true;
+        tokens = [];
+        return;
+      }
+      if (token === ";" && depth === 0) { finish(); return; }
+      if (token === "(" || token === "[" || token === "{") depth++;
+      if (token === ")" || token === "]" || token === "}") depth = Math.max(0, depth - 1);
+      tokens.push(token);
+    },
+  };
+}
 
 /**
  * The comment syntax for `file`, by extension, or null where none is mapped.
@@ -96,6 +157,9 @@ function scan(text, syn) {
   let indent = 0;
   let heredocs = [];
   let scalarIndent = -1;
+  const python = syn.python ? pythonStatements(comments) : null;
+  const pythonWord = /[\p{ID_Continue}]+/uy;
+  const pythonQuote = /(?:[ru]|[bft]r?|r[bft])?(?=['"])/iy;
 
   const skipLinesWhile = (keep) => {
     while (i < n) {
@@ -108,6 +172,7 @@ function scan(text, syn) {
   };
 
   const newline = () => {
+    if (python) python.newline();
     i++;
     line++;
     atLineStart = true;
@@ -132,7 +197,8 @@ function scan(text, syn) {
     const end = text.indexOf("\n", offset);
     const stop = end === -1 ? n : end;
     const raw = text.slice(offset, stop).replace(/\r$/, "");
-    comments.push({ start: line, offset, own: atLineStart, block: false, opener: raw, parts: [{ line, raw }] });
+    const doc = syn.rust && /^\/\/(\/(?!\/)|!)/.exec(raw)?.[1];
+    comments.push({ start: line, offset, own: atLineStart, block: false, doc, opener: raw, parts: [{ line, raw }] });
     i = stop;
   };
 
@@ -141,7 +207,8 @@ function scan(text, syn) {
     const stop = close === -1 ? n : close + 2;
     const body = text.slice(offset, stop);
     const parts = body.split("\n").map((raw, k) => ({ line: line + k, raw: raw.replace(/\r$/, "") }));
-    comments.push({ start: line, offset, own: atLineStart, block: true, opener: body, parts });
+    const doc = body.startsWith("/**") && !body.startsWith("/**/");
+    comments.push({ start: line, offset, own: atLineStart, block: true, doc, opener: body, parts });
     line += parts.length - 1;
     i = stop;
     atLineStart = false;
@@ -151,11 +218,12 @@ function scan(text, syn) {
     i += quote.length;
     while (i < n) {
       const ch = text[i];
-      if (text.startsWith(quote, i)) { i += quote.length; return; }
+      if (text.startsWith(quote, i)) { i += quote.length; return true; }
       if (ch === "\\" && !(syn.rawSingle && quote[0] === "'")) { if (text[i + 1] === "\n") line++; i += 2; continue; }
-      if (ch === "\n") { if (!multi) return; line++; }
+      if (ch === "\n") { if (!multi) return false; line++; }
       i++;
     }
+    return false;
   };
 
   while (i < n) {
@@ -170,6 +238,39 @@ function scan(text, syn) {
         (syn.hash === "word" && /[\s;|&()]/.test(prev)) ||
         (syn.hash === "space" && /\s/.test(prev));
       if (ok) { lineComment(i); continue; }
+    }
+    if (python) {
+      if (/[ \t\r\f]/.test(ch)) { i++; continue; }
+      if (ch === "\\" && /^(?:\r?\n)/.test(text.slice(i + 1, i + 3))) {
+        i += text[i + 1] === "\r" ? 3 : 2;
+        line++;
+        atLineStart = false;
+        continue;
+      }
+      atLineStart = false;
+      pythonQuote.lastIndex = i;
+      const prefix = pythonQuote.exec(text)?.[0];
+      if (prefix !== undefined) {
+        const offset = i;
+        const start = line;
+        i += prefix.length;
+        const quote = text[i].repeat(text.startsWith(text[i].repeat(3), i) ? 3 : 1);
+        const content = i + quote.length;
+        const closed = string(quote, quote.length === 3);
+        if (closed && /^(?:r|u)?$/i.test(prefix)) {
+          const parts = text.slice(content, i - quote.length).split("\n")
+            .map((raw, k) => ({ line: start + k, raw }));
+          python.add({ offset, parts });
+        } else {
+          python.add("expression");
+        }
+        continue;
+      }
+      pythonWord.lastIndex = i;
+      const token = pythonWord.exec(text)?.[0] || ch;
+      python.add(token);
+      i += token.length;
+      continue;
     }
     if (syn.triple && (text.startsWith('"""', i) || text.startsWith("'''", i))) {
       atLineStart = false;
@@ -193,6 +294,10 @@ function scan(text, syn) {
     atLineStart = false;
     i++;
   }
+  if (python) {
+    python.newline();
+    comments.sort((a, b) => a.offset - b.offset);
+  }
   return comments;
 }
 
@@ -210,7 +315,7 @@ function normalise(comment) {
       if (k === 0) raw = raw.replace(/^\/\*+!?/, "");
       if (k === comment.parts.length - 1) raw = raw.replace(/\*+\/\s*$/, "");
       raw = raw.replace(/^\s*\*(?!\/)/, "");
-    } else {
+    } else if (comment.doc !== "python") {
       raw = raw.replace(/^(\/\/+|#+)!?/, "");
     }
     const text = raw.trim();
@@ -230,7 +335,8 @@ function group(comments) {
   for (const c of comments) {
     const last = out[out.length - 1];
     const joinable = (x) => !x.block && x.own && !(x.offset === 0 && x.opener.startsWith("#!"));
-    if (last && joinable(last) && joinable(c) && c.start === last.parts[last.parts.length - 1].line + 1) {
+    if (last && last.doc === c.doc && joinable(last) && joinable(c) &&
+        c.start === last.parts[last.parts.length - 1].line + 1) {
       last.parts.push(...c.parts);
     } else {
       out.push({ ...c, parts: [...c.parts] });
@@ -247,15 +353,13 @@ function group(comments) {
  * @param {object} syn
  * @returns {boolean}
  */
-function kept(comment, lines, syn) {
+function exempt(comment, lines, syn) {
   const opener = comment.opener;
   if (comment.offset === 0 && opener.startsWith("#!")) return true;
   if (syn.cookie && comment.start <= 2 && /coding[:=]\s*[-\w.]+/.test(opener)) return true;
   if (lines.length && lines[0].text.startsWith("external:")) return true;
   if (lines.some((l) => DIRECTIVE.test(l.text))) return true;
   if (LICENCE.test(lines.map((l) => l.text).join("\n")) || opener.startsWith("/*!")) return true;
-  if (comment.block && opener.startsWith("/**") && !opener.startsWith("/**/")) return true;
-  if (syn.rust && !comment.block && /^\/\/(\/(?!\/)|!)/.test(opener)) return true;
   return false;
 }
 
@@ -281,10 +385,11 @@ function addedComments(file, before, after) {
     lines.forEach((l, k) => {
       const count = seen.get(l.text) || 0;
       if (count > 0) seen.set(l.text, count - 1);
-      else if (first < 0) first = k;
+      else if (first < 0 && (!c.doc || hasReference(l.text))) first = k;
     });
-    if (first < 0 || kept(c, lines, syn)) continue;
-    found.push({ line: first === 0 ? c.start : lines[first].line, text: lines[0].text.slice(0, 100) });
+    if (first < 0 || exempt(c, lines, syn)) continue;
+    const line = !c.doc && first === 0 ? c.start : lines[first].line;
+    found.push({ line, text: lines[c.doc ? first : 0].text.slice(0, 100) });
   }
   return found;
 }

@@ -112,3 +112,9 @@ def test_an_unresolvable_base_exits_two_from_both(tmp_path: Path) -> None:
     """A base the runner never fetched exits 2 from the copy, as from the plugin's detector."""
     repo = _consumer(tmp_path)
     assert _exits(repo, "origin/dev") == (2, 2)
+
+
+def test_a_range_adding_a_docstring_reference_fails_both(tmp_path: Path) -> None:
+    repo = _consumer(tmp_path)
+    _commit(repo, {"app.py": '"""Contract.\nCAL-123.\n"""\n'}, "add")
+    assert _exits(repo, "dev") == (1, 1)

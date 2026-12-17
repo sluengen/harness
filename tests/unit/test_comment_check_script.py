@@ -135,8 +135,8 @@ def test_comment_leaders_inside_strings_are_not_comments(file: str, after: str) 
     assert _lines(found) == []
 
 
-def test_python_docstrings_are_not_comments() -> None:
-    """Docstrings are strings, and out of this check's scope."""
+def test_python_docstrings_without_references_pass() -> None:
+    """A docstring can state the contract."""
     after = 'def f():\n    """Say what f is."""\n    return 1\n'
     (found,) = _detect([("app.py", "", after)])
     assert _lines(found) == []
@@ -446,3 +446,62 @@ def test_verify_fails_on_an_added_comment(tmp_path: Path) -> None:
     """Findings from the comment check fail the gate."""
     proc = _run_verify(tmp_path, 1)
     assert proc.returncode == 1, proc.stdout + proc.stderr
+
+
+@pytest.mark.parametrize(
+    ("file", "source", "expected"),
+    [
+        ("app.js", "/** Contract.\n * CAL-123 added this.\n */\n", [2]),
+        ("lib.rs", "/// Contract.\n/// ADR 0022.\n", [2]),
+        ("lib.rs", "//! ADR-022.\n// unrelated comment\n", [1, 2]),
+        ("app.py", '"""Contract.\nAC-3.\n"""\n', [2]),
+        ("app.py", 'class C:\n    """See #123."""\n', [2]),
+        ("app.py", 'def f():\n    """CAL-123."""\n', [2]),
+        ("app.pyi", 'async def f(\n    x: str,\n):\n    r"""CAL-123."""\n', [4]),
+        ("app.py", 'class C: "CAL-123"; pass\n', [1]),
+        ("app.py", 'def f():\n    ("Contract."\n     "CAL-123")\n', [3]),
+        ("app.py", 'def f():\n    x = """CAL-123."""\n', []),
+        ("app.py", 'def f():\n    f"""CAL-123."""\n    """AC-3."""\n', []),
+        ("app.py", 'def f():\n    b"CAL-123"\n', []),
+        ("app.py", 'def f():\n    """CAL-123.""" + suffix\n', []),
+        ("app.py", 'if True:\n    """CAL-123."""\n', []),
+        ("app.py", 'x = 1; """CAL-123."""\n', []),
+        ("app.py", '"""UTF-8, ISO-8601, SHA-256, RSA-2048, RFC-2119."""\n', []),
+        ("app.py", '"""See owner/repo#123 and app/CAL-123.md."""\n', []),
+        ("app.js", "/** See `app/CAL-123.md` and AC-3. */\n", [1]),
+        ("app.js", "/** external: CAL-123 identifies the upstream behavior. */\n", []),
+        ("lib.rs", "/// SPDX-License-Identifier: CAL-123\n", []),
+        ("app.py", '"""pragma: CAL-123."""\n', []),
+    ],
+)
+def test_added_references_in_documentation(file: str, source: str, expected: list[int]) -> None:
+    (found,) = _detect([(file, "", source)])
+    assert _lines(found) == expected
+
+
+@pytest.mark.parametrize(
+    ("file", "original", "moved", "extended", "line"),
+    [
+        (
+            "app.js",
+            "/** Contract.\n * CAL-123.\n */\nconst f = 1;\n",
+            "const g = 2;\n/** Contract.\n * CAL-123.\n */\nconst f = 2;\n",
+            "const g = 2;\n/** Contract.\n * CAL-123.\n * CAL-123.\n */\nconst f = 2;\n",
+            4,
+        ),
+        (
+            "app.py",
+            'def f():\n    """Contract.\n    CAL-123.\n    """\n    return 1\n',
+            'x = 2\ndef f():\n    """Contract.\n    CAL-123.\n    """\n    return 2\n',
+            'x = 2\ndef f():\n    """Contract.\n    CAL-123.\n'
+            '    CAL-123.\n    """\n    return 2\n',
+            5,
+        ),
+    ],
+)
+def test_documentation_uses_the_existing_reference_multiset(
+    file: str, original: str, moved: str, extended: str, line: int
+) -> None:
+    kept, added = _detect([(file, original, moved), (file, original, extended)])
+    assert _lines(kept) == []
+    assert _lines(added) == [line]

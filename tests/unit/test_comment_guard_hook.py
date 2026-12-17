@@ -162,3 +162,13 @@ def test_an_unloadable_detector_fails_open_loudly(tmp_path: Path) -> None:
     proc = _run(_write(tmp_path / "app.js", "// one\n"), hook=hooks / "comment-guard.js")
     assert json.loads(proc.stdout) == {"continue": True}
     assert f"{TAG} fail-open" in proc.stderr
+
+
+def test_a_docstring_reference_warns_at_its_line(tmp_path: Path) -> None:
+    target = tmp_path / "app.py"
+    advice = _advice(_run(_write(target, '"""Contract.\nCAL-123.\n"""\n')))
+    assert TAG in advice
+    assert "app.py:2" in advice
+    assert "state the contract without the number" in advice.lower()
+    assert "commit body" in advice
+    assert "CAL-123" not in advice
