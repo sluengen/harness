@@ -5,8 +5,6 @@ model: inherit
 ---
 # Worktree Isolation
 
-Work on a task branch in a worktree dedicated to the task. Each concurrent writer gets its own worktree.
-
 ## Creating the worktree
 
 Before any tracker write, check this clone's worktrees for the ticket ID as a whole token in the path or branch. If another worktree already carries it, stop and report the path, branch and last recorded run state. Resume there only when the operator confirms it is their ended run.
@@ -32,16 +30,13 @@ A reviewer or a dispatched `dev` that meets one repairs nothing, files nothing a
 
 ## Parallel sub-agents
 
-A single sub-agent may use the orchestrator's worktree while the orchestrator leaves it idle for the entire handoff.
+Give concurrent writers separate worktrees. A single sub-agent may use the orchestrator's worktree while the orchestrator leaves it idle for the entire handoff.
 
 ## Taking the commit a brief names
 
-A reviewer or a `dev` the host runs in a worktree of its own starts from the commit its packet or brief names, never from that worktree's base. The host cuts the worktree from a base it chooses, in practice the remote's default branch. That base need not be an ancestor of the named commit, and where the default branch carries merge commits the integration branch lacks it never is, so no fast-forward from there reaches it; and the host refuses the agent's writes into the dispatching run's worktree.
+In a separate worktree, fetch the commit named in the packet or brief if needed, check it out detached, and confirm `HEAD` matches before starting. If the commit is missing from the brief, ask for it. If checkout is refused, report the commit and the refusal.
 
-- **Take it detached.** `git checkout --detach <commit>`, after `git fetch origin` where `git cat-file -t <commit>` finds no such commit. The worktree is clean on arrival, so this moves only `HEAD`, and git refuses it where it would overwrite a change. Confirm `git rev-parse HEAD` is the commit before you read anything else.
-- **Never `git reset --hard` or `git switch -c <branch> <commit>` onto it.** The host refuses both as destroying local work, and a refused take spends the stage with nothing done. Where the checkout itself is refused, stop and report it, naming the commit and the refusal, rather than reaching for another way in.
-- **Commit there, and report what the dispatching run takes.** A reviewer commits its record on the detached `HEAD` and reports that commit's sha. A `dev` names a branch of its own at `HEAD` (`git switch -c <branch>`, no start point, so nothing moves), commits there, and reports the branch and its commit. The dispatching run takes either by fast-forward.
-- **A brief that names no commit is a gap to ask about.** An agent running in the dispatching run's worktree already takes that worktree's `HEAD` as the commit, stays on its branch and commits there.
+A reviewer commits its record at the detached `HEAD` and reports the new commit. A `dev` creates a branch at that `HEAD`, commits there and reports the branch and commit. The dispatcher takes either result by fast-forward. A sub-agent using the dispatcher's worktree stays on its task branch.
 
 ## Cleanup
 
