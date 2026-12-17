@@ -80,6 +80,7 @@ function hasReference(text) {
 /** Find a regex literal's closing slash on the current line. */
 function regexpEnd(text, start) {
   let inClass = false;
+  let commentInClass = false;
   for (let i = start + 1; i < text.length; i++) {
     const ch = text[i];
     if (/[\r\n\u2028\u2029]/.test(ch)) break;
@@ -88,7 +89,11 @@ function regexpEnd(text, start) {
       i++;
     } else if (ch === "[") inClass = true;
     else if (ch === "]") inClass = false;
-    else if (ch === "/" && !inClass) return i + 1;
+    else if (ch === "/") {
+      const commentOpener = text[i + 1] === "*" || text[i + 1] === "/";
+      if (inClass) commentInClass ||= commentOpener;
+      else return commentOpener && !commentInClass ? start : i + 1;
+    }
   }
   return start;
 }
@@ -97,16 +102,30 @@ function regexpEnd(text, start) {
 function javascriptExpressions() {
   const control = new Set(["if", "while", "for", "with", "switch", "catch"]);
   const operand = new Set(["return", "throw", "case", "yield", "await", "delete",
-    "typeof", "void", "new", "in", "instanceof", "of", "else", "do"]);
+    "typeof", "void", "new", "in", "instanceof", "else", "do"]);
+  const blockIntroducer = new Set(["", "statement)", "statement}", "else", "do", "try", "finally", ";"]);
   const parens = [];
+  const braces = [];
   let previous = "";
   return {
     canStart: true,
     add(token) {
-      if (token === "(") parens.push(control.has(previous));
-      if (token === ")") this.canStart = parens.pop() === true;
-      else if (token !== "++" && token !== "--") {
-        this.canStart = (previous !== "." && operand.has(token)) || /^[([{},;:=!?~+*/%&|^<>-]$/.test(token);
+      if (token === "(") parens.push(control.has(previous) ? previous : "");
+      if (token === "{") braces.push(blockIntroducer.has(previous));
+      if (token === ")") {
+        this.canStart = Boolean(parens.pop());
+        previous = this.canStart ? "statement)" : token;
+        return;
+      }
+      if (token === "}") {
+        this.canStart = braces.pop() === true;
+        previous = this.canStart ? "statement}" : token;
+        return;
+      }
+      if (token !== "++" && token !== "--") {
+        const forOf = token === "of" && parens.at(-1) === "for" && !this.canStart;
+        this.canStart = (previous !== "." && (operand.has(token) || forOf)) ||
+          /^[([{,;:=!?~+*/%&|^<>-]$/.test(token);
       }
       previous = previous === "." && control.has(token) ? "property" : token;
     },

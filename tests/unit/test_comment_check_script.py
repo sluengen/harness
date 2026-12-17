@@ -456,6 +456,11 @@ def test_verify_fails_on_an_added_comment(tmp_path: Path) -> None:
         ("app.ts", "if (enabled) /[/** #123 */]/.test(value);\n", []),
         ("app.js", "function f() { return /[/** #123 */]/; }\n", []),
         ("app.js", "const speed = distance / /** CAL-123. */ time / scale;\n", [1]),
+        ("app.js", "const of = 10; const speed = of / /** CAL-123. */ 2;\n", [1]),
+        ("app.js", "const value = { valueOf() { return 6; } } / /** CAL-123. */ 2;\n", [1]),
+        ("app.js", "const await = 10; const speed = await / /** CAL-123. */ 2;\n", [1]),
+        ("app.js", "for (const item of /[/** #123 */]/.source) {}\n", []),
+        ("app.js", "if (enabled) {} /[/** #123 */]/.test(value);\n", []),
         ("lib.rs", "/// Contract.\n/// ADR 0022.\n", [2]),
         (
             "lib.rs",
