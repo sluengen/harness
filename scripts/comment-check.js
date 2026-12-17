@@ -81,6 +81,7 @@ function hasReference(text) {
 function pythonStatements(comments) {
   let opening = true;
   let depth = 0;
+  let lambdas = 0;
   let tokens = [];
 
   const finish = () => {
@@ -105,20 +106,26 @@ function pythonStatements(comments) {
       }
     }
     opening = false;
+    lambdas = 0;
     tokens = [];
   };
 
   return {
     newline() { if (depth === 0) finish(); },
     add(token) {
-      if (token === ":" && depth === 0 &&
-          (tokens[0] === "def" || tokens[0] === "class" ||
-            (tokens[0] === "async" && tokens[1] === "def"))) {
-        opening = true;
-        tokens = [];
-        return;
+      if (depth === 0) {
+        if (token === "lambda") lambdas++;
+        if (token === ":") {
+          if (lambdas > 0) lambdas--;
+          else if (tokens[0] === "def" || tokens[0] === "class" ||
+                   (tokens[0] === "async" && tokens[1] === "def")) {
+            opening = true;
+            tokens = [];
+            return;
+          }
+        }
+        if (token === ";") { finish(); return; }
       }
-      if (token === ";" && depth === 0) { finish(); return; }
       if (token === "(" || token === "[" || token === "{") depth++;
       if (token === ")" || token === "]" || token === "}") depth = Math.max(0, depth - 1);
       tokens.push(token);
@@ -214,17 +221,74 @@ function scan(text, syn) {
     atLineStart = false;
   };
 
-  const string = (quote, multi) => {
+  const string = (quote, multi, formatted = false) => {
     i += quote.length;
     while (i < n) {
       const ch = text[i];
       if (text.startsWith(quote, i)) { i += quote.length; return true; }
-      if (ch === "\\" && !(syn.rawSingle && quote[0] === "'")) { if (text[i + 1] === "\n") line++; i += 2; continue; }
+      if (formatted && ch === "{") {
+        i++;
+        if (text[i] === "{") i++;
+        else replacement();
+        continue;
+      }
+      if (ch === "\\" && !(syn.rawSingle && quote[0] === "'")) {
+        if (formatted && /[{}]/.test(text[i + 1])) { i++; continue; }
+        if (text[i + 1] === "\n") line++;
+        if (python && text.startsWith("\r\n", i + 1)) { line++; i++; }
+        i += 2;
+        continue;
+      }
       if (ch === "\n") { if (!multi) return false; line++; }
       i++;
     }
     return false;
   };
+
+  const pythonLiteral = () => {
+    pythonQuote.lastIndex = i;
+    const prefix = pythonQuote.exec(text)?.[0];
+    if (prefix === undefined) return null;
+    const offset = i;
+    const start = line;
+    i += prefix.length;
+    const triple = text[i].repeat(3);
+    const quote = text.startsWith(triple, i) ? triple : text[i];
+    const content = i + quote.length;
+    const closed = string(quote, quote.length === 3, /[ft]/i.test(prefix));
+    if (!closed || !/^(?:r|u)?$/i.test(prefix)) return "expression";
+    const parts = text.slice(content, i - quote.length).split("\n")
+      .map((raw, k) => ({ line: start + k, raw }));
+    return { offset, parts };
+  };
+
+  /** Consume a formatted string field without mistaking its contents for outer code. */
+  function replacement() {
+    let depth = 0;
+    while (i < n) {
+      const ch = text[i];
+      if (ch === "}" && depth === 0) { i++; return; }
+      if (ch === ":" && depth === 0) {
+        i++;
+        while (i < n && text[i] !== "}") {
+          if (text[i] === "\n") line++;
+          if (text[i++] === "{") replacement();
+        }
+        if (i < n) i++;
+        return;
+      }
+      if (ch === "#") {
+        const end = text.indexOf("\n", i);
+        i = end === -1 ? n : end;
+        continue;
+      }
+      if (pythonLiteral() !== null) continue;
+      if (ch === "(" || ch === "[" || ch === "{") depth++;
+      if (ch === ")" || ch === "]" || ch === "}") depth = Math.max(0, depth - 1);
+      if (ch === "\n") line++;
+      i++;
+    }
+  }
 
   while (i < n) {
     const ch = text[i];
@@ -248,22 +312,9 @@ function scan(text, syn) {
         continue;
       }
       atLineStart = false;
-      pythonQuote.lastIndex = i;
-      const prefix = pythonQuote.exec(text)?.[0];
-      if (prefix !== undefined) {
-        const offset = i;
-        const start = line;
-        i += prefix.length;
-        const quote = text[i].repeat(text.startsWith(text[i].repeat(3), i) ? 3 : 1);
-        const content = i + quote.length;
-        const closed = string(quote, quote.length === 3);
-        if (closed && /^(?:r|u)?$/i.test(prefix)) {
-          const parts = text.slice(content, i - quote.length).split("\n")
-            .map((raw, k) => ({ line: start + k, raw }));
-          python.add({ offset, parts });
-        } else {
-          python.add("expression");
-        }
+      const literal = pythonLiteral();
+      if (literal !== null) {
+        python.add(literal);
         continue;
       }
       pythonWord.lastIndex = i;

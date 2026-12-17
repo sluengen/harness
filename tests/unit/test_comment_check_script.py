@@ -464,6 +464,14 @@ def test_verify_fails_on_an_added_comment(tmp_path: Path) -> None:
         ("app.py", 'def f():\n    f"""CAL-123."""\n    """AC-3."""\n', []),
         ("app.py", 'def f():\n    b"CAL-123"\n', []),
         ("app.py", 'def f():\n    """CAL-123.""" + suffix\n', []),
+        ("app.py", 'def f() -> lambda: str:\n    """CAL-123."""\n', [2]),
+        ("app.py", 'value = f"""{row["""# CAL-123"""]}"""\n', []),
+        (
+            "app.py",
+            'value = f"""{item:{width}} {f"""{row["""# CAL-123"""]}"""}"""\n'
+            'def f():\n    """AC-3."""\n',
+            [3],
+        ),
         ("app.py", 'if True:\n    """CAL-123."""\n', []),
         ("app.py", 'x = 1; """CAL-123."""\n', []),
         ("app.py", '"""UTF-8, ISO-8601, SHA-256, RSA-2048, RFC-2119."""\n', []),
