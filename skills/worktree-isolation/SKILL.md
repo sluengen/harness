@@ -9,7 +9,7 @@ model: inherit
 
 Before any tracker write, check this clone's worktrees for the ticket ID as a whole token in the path or branch. If another worktree already carries it, stop and report the path, branch and last recorded run state. Resume there only when the operator confirms it is their ended run.
 
-Use the session's native worktree when it is dedicated to this task. For a fresh build, fetch the remote and confirm the starting commit is the tip of the integration branch declared in `harness.yaml`. If the host started at a different commit, move the unused worktree to that tip while preserving any existing work. A resume or handoff takes the task commit specified by its workflow.
+Reuse the host's dedicated checkout, including a cloud clone. For a fresh build, fetch the remote and confirm the starting commit is the tip of the integration branch declared in `harness.yaml`. If the host started at a different commit, move the unused checkout to that tip while preserving any existing work. A resume or handoff takes the task commit specified by its workflow.
 
 If the session lacks an isolated checkout, create a Git worktree from the same intended commit. Follow the calling workflow's branch timing and name the branch for the task. Confirm the checkout and starting commit before editing. The base needs no separate gate.
 

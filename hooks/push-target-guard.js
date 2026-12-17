@@ -149,11 +149,6 @@ function main() {
   );
 }
 
-// The `require.main === module` guard is what lets a test import this file to
-// read `FALLBACK_PROTECTED` or drive `targets` without the hook running and
-// writing its pass-through object onto the test's stdout. Kept from the refusing
-// guard for exactly that reason: `test_workflow_guard_hook` reads the fallback
-// set off this module, and without the guard it reads the JSON too.
 if (require.main === module) {
   try {
     main();
@@ -165,13 +160,6 @@ if (require.main === module) {
   }
 }
 
-// Exported for two readers. `FALLBACK_PROTECTED` is the corpus
-// `test_workflow_guard_hook` holds the sibling advisory's branch alternation
-// against — the two hooks answer the same question about a branch name, and
-// answering it differently is how `staging` became a branch you could edit
-// source on directly and could not push to. `targets` and `declaredBranches` are
-// exported so this hook's own tests drive the production predicates rather than
-// re-implementing them and agreeing with themselves.
 module.exports = {
   FALLBACK_PROTECTED,
   targets,

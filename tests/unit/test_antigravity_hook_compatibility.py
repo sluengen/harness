@@ -1,4 +1,4 @@
-"""Antigravity hook payloads and protojson outputs across all six hooks."""
+"""Antigravity hook payloads and protojson outputs across the shipped hooks."""
 
 from __future__ import annotations
 
@@ -195,25 +195,6 @@ def test_prompt_guard_passes_clean_antigravity_edit_file_with_empty_json(
     assert json.loads(proc.stdout) == {}
 
 
-def test_workflow_guard_warns_on_shared_branch_edit_file(tmp_path: Path) -> None:
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    (repo / "app.py").write_text("x = 1\n", encoding="utf-8")
-    _init_repo(repo, "main")
-
-    proc = _run(
-        "workflow-guard.js",
-        _agy_pretool("edit_file", {"Path": "app.py"}, cwd=repo),
-        cwd=repo,
-        tmpdir=tmp_path,
-    )
-
-    assert proc.returncode == 0, proc.stderr
-    out = json.loads(proc.stdout)
-    assert out["decision"] == "allow"
-    assert "[WORKFLOW-GUARD]" in out["reason"]
-
-
 def test_registered_comment_guard_warns_on_antigravity_edit_file(tmp_path: Path) -> None:
     tool = "edit_file"
     manifest = json.loads(indexed_text("hooks.json"))
@@ -298,7 +279,6 @@ def test_test_lock_reports_missing_runtime_and_fails_open(tmp_path: Path) -> Non
     ("hook", "anchor"),
     [
         ("prompt-guard.js", "  const input = readStdin();"),
-        ("workflow-guard.js", "  const input = readStdin();"),
         ("push-target-guard.js", "  const input = readStdin();"),
         ("comment-guard.js", "  const input = readStdin();"),
     ],
