@@ -20,8 +20,7 @@ reasons, asks nothing here.
   cuts the branch. The amendment itself lands on this branch, under *At build*
   below.
 - **Unattended:** hold the ticket with the `input` label and put it back in Todo,
-  as step 3 does for an open question, removing the worktree first as the
-  `/propose` exit does.
+  as step 3 does for an open question. Follow the worktree cleanup in step 5.
 
 Left to review, an unapproved change to a prototyped screen ends the cycle on a
 DEFER with no finding against the code: the approval is one attended question,

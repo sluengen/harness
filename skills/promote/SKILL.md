@@ -81,7 +81,7 @@ ticket goes back to review.
 
 **A parked ticket is landed from its pushed branch** where the operator has said
 to land it now (*Park or land*, below); otherwise it waits for the train. Check
-the branch its latest park comment names out in a fresh worktree through
+the branch its latest park comment names out in an isolated worktree through
 `worktree-isolation` and run the park check. Then claim the ticket and `unpark`
 it (`tracker` → *`park` and `parked`*). The review ran in another session, so
 stage 2 gates.
@@ -99,7 +99,7 @@ it is**: report that it waits for the train, and stop before step 1. Otherwise:
 2. `park` the ticket through `tracker`, naming the branch, that tip, and that it
    waits for the train.
 3. Reflect, as *After the push* says.
-4. Remove this run's worktree through `worktree-isolation`'s cleanup, keeping the
+4. Follow `worktree-isolation`'s cleanup, keeping the
    pushed branch: the train lands from it.
 
 No stage below runs, and the ticket stays In Review. Tell the operator that
@@ -187,7 +187,7 @@ window checks, boarding, batch, fallback, ejections and report are in
 Usage: `/promote <src> to <dst>`
 
 Resolves each word against `harness.yaml`'s `branches:` roles, merges `<src>`
-into `<dst>` in a fresh worktree, gates it, and publishes: a direct push to an
+into `<dst>` in an isolated worktree, gates it, and publishes: a direct push to an
 intermediate branch, a PR into the release branch that a human merges. A
 conflict or a red gate is a stop, never a repair. The whole procedure is in
 [`references/release-hop.md`](references/release-hop.md): read it whenever

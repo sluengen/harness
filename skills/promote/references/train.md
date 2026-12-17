@@ -77,8 +77,8 @@ directly, because a pull request a human merges cannot land inside a window.
 
 ## The batch
 
-6. **Cut one worktree** through `worktree-isolation`, at `../<repo>-train-<stamp>`
-   off the fetched integration branch, on a local branch `train-<stamp>` that is
+6. **Use one isolated worktree** through `worktree-isolation`, starting at the
+   fetched integration tip, on a local branch `train-<stamp>` that is
    never pushed, where `<stamp>` is the departure as `YYYYMMDDTHHMMSSZ` (git
    refuses the colons of the RFC 3339 form).
 7. **Merge each boarded branch, oldest first**, with `git merge --no-ff` and a
@@ -362,10 +362,8 @@ directly, because a pull request a human merges cannot land inside a window.
       either needs a hands-on look.
 14. **Reflect once per train**, as *After the push* says. The cause line names
     what produced any ejection, red batch or empty train, or reads `none`.
-15. **Clean up**: `git worktree remove` the train's worktree, `git worktree prune`,
-    and `git branch -D` its local `train-<stamp>` branch. `-D`, because the
-    branch was never pushed and holds nothing that is not on the integration
-    branch or a parked ticket's branch.
+15. **Clean up** through `worktree-isolation`. Once the batch outcome is known
+    and its work is preserved, retire the train's temporary local branch.
 
 ## The report
 
