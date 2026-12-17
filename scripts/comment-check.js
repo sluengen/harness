@@ -156,6 +156,7 @@ function syntaxFor(file) {
  * @returns {object[]}
  */
 function scan(text, syn) {
+  if (syn.python) text = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   const comments = [];
   const n = text.length;
   let i = 0;
@@ -235,7 +236,6 @@ function scan(text, syn) {
       if (ch === "\\" && !(syn.rawSingle && quote[0] === "'")) {
         if (formatted && /[{}]/.test(text[i + 1])) { i++; continue; }
         if (text[i + 1] === "\n") line++;
-        if (python && text.startsWith("\r\n", i + 1)) { line++; i++; }
         i += 2;
         continue;
       }
@@ -305,8 +305,8 @@ function scan(text, syn) {
     }
     if (python) {
       if (/[ \t\r\f]/.test(ch)) { i++; continue; }
-      if (ch === "\\" && /^(?:\r?\n)/.test(text.slice(i + 1, i + 3))) {
-        i += text[i + 1] === "\r" ? 3 : 2;
+      if (ch === "\\" && text[i + 1] === "\n") {
+        i += 2;
         line++;
         atLineStart = false;
         continue;
