@@ -460,6 +460,21 @@ def test_verify_fails_on_an_added_comment(tmp_path: Path) -> None:
             [3, 6],
         ),
         ("lib.rs", "//! ADR-022.\n// unrelated comment\n", [1, 2]),
+        (
+            "lib.rs",
+            'const TEXT: &str = r#"A quote: "\n"#;\n/// CAL-123.\npub fn f() {}\n',
+            [3],
+        ),
+        (
+            "lib.rs",
+            'const TEXT: &[u8] = br##"A quote: "#\n/// CAL-123 is text.\n"##;\n',
+            [],
+        ),
+        (
+            "lib.rs",
+            "const QUOTE: char = '\"';\n/// CAL-123.\npub fn f<'a>(s: &'a str) {}\n",
+            [2],
+        ),
         ("app.py", '"""Contract.\nAC-3.\n"""\n', [2]),
         ("app.py", '\ufeff"""CAL-123."""\n', [1]),
         ("app.py", '# external: generated\r"""CAL-123."""\r', [2]),

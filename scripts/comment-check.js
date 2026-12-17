@@ -168,6 +168,8 @@ function scan(text, syn) {
   const python = syn.python ? pythonStatements(comments) : null;
   const pythonWord = /[\p{ID_Continue}]+/uy;
   const pythonQuote = /(?:[ru]|[bft]r?|r[bft])?(?=['"])/iy;
+  const rustRaw = /[bc]?r(#{0,255})"/y;
+  const rustChar = /'(?:[^'\\\r\n]|\\(?:x[\da-f]{2}|u\{[\da-f_]+\}|[^\r\n]))'/iuy;
 
   const skipLinesWhile = (keep) => {
     while (i < n) {
@@ -316,6 +318,28 @@ function scan(text, syn) {
         (syn.hash === "word" && /[\s;|&()]/.test(prev)) ||
         (syn.hash === "space" && /\s/.test(prev));
       if (ok) { lineComment(i); continue; }
+    }
+    if (syn.rust && (ch === "r" || ch === "b" || ch === "c") &&
+        !/[\p{ID_Continue}]/u.test(prev)) {
+      rustRaw.lastIndex = i;
+      const raw = rustRaw.exec(text);
+      if (raw) {
+        const delimiter = '"' + raw[1];
+        const close = text.indexOf(delimiter, rustRaw.lastIndex);
+        const stop = close === -1 ? n : close + delimiter.length;
+        line += text.slice(i, stop).split("\n").length - 1;
+        i = stop;
+        atLineStart = false;
+        continue;
+      }
+    }
+    if (syn.rust && ch === "'") {
+      rustChar.lastIndex = i;
+      if (rustChar.test(text)) {
+        i = rustChar.lastIndex;
+        atLineStart = false;
+        continue;
+      }
     }
     if (python) {
       if (/[ \t\r\f]/.test(ch)) { i++; continue; }
