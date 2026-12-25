@@ -7149,6 +7149,14 @@ operator's design decision on #880.
 **Version class.** Major, `42.0.0`. The stamped CLI now exits 1 for a range
 adding numbered documentation that previously passed.
 
+### #883 — `/build` refreshes dependencies before review
+
+`skills/build/SKILL.md` step 3 runs `commands.install`, where declared, in the
+candidate's worktree after merging the integration branch and before dispatching
+the reviewer. The install gives the reviewer the dependencies declared by the
+merged tree. The sequence follows the change spec and is checked by direct prose
+review.
+
 ## Cross-references
 
 - `specs/harness-assumptions.md` — one row per hook, script, skill and agent: what it assumes the model cannot do, and the test that would retire it. Read at every model or host release.
