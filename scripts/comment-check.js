@@ -382,7 +382,13 @@ function scan(text, syn) {
         !frame.doubleQuoted && !frame.arithmetic && shellSeparator.test(prev);
       if (expansion || arithmeticCommand) {
         const arithmetic = arithmeticCommand || text[i + 2] === "(";
-        shellFrames.push({ doubleQuoted: false, parens: arithmetic ? 2 : 1, arithmetic, heredocs: [] });
+        shellFrames.push({
+          doubleQuoted: false,
+          parens: arithmetic ? 2 : 1,
+          arithmetic,
+          expansion,
+          heredocs: [],
+        });
         i += expansion && arithmetic ? 3 : 2;
         atLineStart = false;
         continue;
@@ -403,12 +409,12 @@ function scan(text, syn) {
         if (ch === ")") frame.parens--;
         if (frame.parens === 0) {
           shellFrames.pop();
-          if (frame.heredocs.length) {
-            const outer = shellFrames[shellFrames.length - 1];
+          const outer = shellFrames[shellFrames.length - 1];
+          if (frame.heredocs.length && !outer.doubleQuoted) {
             outer.heredocs = outer.heredocs.concat(frame.heredocs);
           }
           i++;
-          shellWordEnd = i;
+          if (frame.expansion) shellWordEnd = i;
           atLineStart = false;
           continue;
         }

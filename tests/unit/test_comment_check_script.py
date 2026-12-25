@@ -175,6 +175,18 @@ def test_shell_substitution_can_close_before_the_heredoc_body() -> None:
     assert found == [{"line": 4, "text": "a real comment"}]
 
 
+def test_shell_heredoc_can_start_in_the_enclosing_double_quote() -> None:
+    after = 'x="$(cat <<EOF)\n# generated text\nEOF\n"\n# a real comment\n'
+    (found,) = _detect([("run.sh", "", after)])
+    assert found == [{"line": 5, "text": "a real comment"}]
+
+
+def test_arithmetic_command_ends_at_a_shell_comment_boundary() -> None:
+    after = "((1))# a real comment\nx=$((1))#word\n"
+    (found,) = _detect([("run.bash", "", after)])
+    assert found == [{"line": 1, "text": "a real comment"}]
+
+
 @pytest.mark.parametrize("command", ["cat <<<word", "echo $((1<<n))", " ((1<<n)) "])
 def test_shell_substitution_distinguishes_heredoc_openers(command: str) -> None:
     after = f'x="$({command})"\n# a real comment\n'
