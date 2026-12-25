@@ -58,7 +58,7 @@ Stage order is normative. The `authority` field names the system allowed to act 
   authority: reviewer
 <!-- harness:build-lifecycle:end -->
 
-- Transition to In Review, then take the integration branch in under [`references/reconcile.md`](references/reconcile.md), so the reviewer reads the branch as it will land.
+- Transition to In Review, then take the integration branch in under [`references/reconcile.md`](references/reconcile.md), so the reviewer reads the branch as it will land. After the merge, run `commands.install`, where declared, in the candidate's worktree before dispatching the reviewer.
 - Commit the candidate, record `reviewed_tree`, and name the commit in the packet. Take a reviewer's record as `review-discipline` → `references/certifying.md` → *Close the candidate before you certify it* says. A reviewer that returns no verdict certified nothing: leave any commit it made untaken (`review-discipline` → `references/fail-stop-rule.md`). Where this run cannot dispatch a sub-agent, stop at `substantive_review` as [`references/run-state.md`](references/run-state.md) says.
 - Dispatch a fresh `reviewer` per cycle with the packet `review-discipline` → *Reviewer obligations* defines, never this conversation and never its procedure. Fetch the ticket through `tracker`'s `open` into `.harness/ticket.md` each cycle and hand over the path. Stop if that read fails. The change and feature lanes dispatch the same `reviewer`: the feature lane gets its depth from the design stage and the as-built record.
 - The reviewer runs the certifying gate and writes the as-built record under `review-discipline` → *Reviewer obligations*; on `--engine codex`, [`references/codex-review.md`](references/codex-review.md) says what the builder runs instead.

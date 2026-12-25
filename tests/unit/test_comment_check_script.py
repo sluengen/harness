@@ -135,6 +135,65 @@ def test_comment_leaders_inside_strings_are_not_comments(file: str, after: str) 
     assert _lines(found) == []
 
 
+@pytest.mark.parametrize("file", ["run.sh", "run.bash"])
+def test_comments_after_shell_command_substitution(file: str) -> None:
+    substitution = r'x="$(eval "echo \"a\"")"'
+    heredoc_input = substitution + '\necho "b"\ncat <<\'EOF\'\na 5" pipe\n# generated text\nEOF\n'
+    (found, heredoc) = _detect(
+        [
+            (file, "", substitution + "\n# a plain comment\n"),
+            (file, "", heredoc_input),
+        ]
+    )
+    assert (found, heredoc) == ([{"line": 2, "text": "a plain comment"}], [])
+
+
+def test_nested_shell_substitution_restores_the_enclosing_quote() -> None:
+    after = (
+        'x="$(\n'
+        '  # a comment inside the command\n'
+        '  (printf "%s" "$(cat <<\'EOF\'\n'
+        ')"\n'
+        '# generated text\n'
+        'EOF\n'
+        '  )")\n'
+        '  printf "%s" \\\n'
+        r'    \) \" \#' + '\n'
+        ') # outer string text"\n'
+        '# a real comment\n'
+    )
+    (found,) = _detect([("run.sh", "", after)])
+    assert found == [
+        {"line": 2, "text": "a comment inside the command"},
+        {"line": 11, "text": "a real comment"},
+    ]
+
+
+def test_shell_substitution_can_close_before_the_heredoc_body() -> None:
+    after = "x=$(cat <<EOF)\n# generated text\nEOF\n# a real comment\n"
+    (found,) = _detect([("run.sh", "", after)])
+    assert found == [{"line": 4, "text": "a real comment"}]
+
+
+def test_shell_heredoc_can_start_in_the_enclosing_double_quote() -> None:
+    after = 'x="$(cat <<EOF)\n# generated text\nEOF\n"\n# a real comment\n'
+    (found,) = _detect([("run.sh", "", after)])
+    assert found == [{"line": 5, "text": "a real comment"}]
+
+
+def test_arithmetic_command_ends_at_a_shell_comment_boundary() -> None:
+    after = "((1))# a real comment\nx=$((1))#word\n"
+    (found,) = _detect([("run.bash", "", after)])
+    assert found == [{"line": 1, "text": "a real comment"}]
+
+
+@pytest.mark.parametrize("command", ["cat <<<word", "echo $((1<<n))", " ((1<<n)) "])
+def test_shell_substitution_distinguishes_heredoc_openers(command: str) -> None:
+    after = f'x="$({command})"\n# a real comment\n'
+    (found,) = _detect([("run.bash", "", after)])
+    assert found == [{"line": 2, "text": "a real comment"}]
+
+
 def test_python_docstrings_without_references_pass() -> None:
     """A docstring can state the contract."""
     after = 'def f():\n    """Say what f is."""\n    return 1\n'

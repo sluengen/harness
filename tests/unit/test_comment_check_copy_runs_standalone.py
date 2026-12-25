@@ -108,6 +108,16 @@ def test_a_range_adding_a_comment_fails_both(tmp_path: Path) -> None:
     assert _exits(repo, "dev") == (1, 1)
 
 
+def test_shell_substitution_reports_comments_and_ignores_heredocs(tmp_path: Path) -> None:
+    repo = _consumer(tmp_path)
+    substitution = r'x="$(eval "echo \"a\"")"'
+    heredoc = substitution + '\necho "b"\ncat <<\'EOF\'\na 5" pipe\n# generated text\nEOF\n'
+    _commit(repo, {"run.sh": heredoc}, "add shell script with heredoc data")
+    heredoc_exits = _exits(repo, "dev")
+    _commit(repo, {"run.sh": substitution + "\n# a plain comment\n"}, "add a shell comment")
+    assert (heredoc_exits, _exits(repo, "dev")) == ((0, 0), (1, 1))
+
+
 def test_an_unresolvable_base_exits_two_from_both(tmp_path: Path) -> None:
     """A base the runner never fetched exits 2 from the copy, as from the plugin's detector."""
     repo = _consumer(tmp_path)
