@@ -212,7 +212,9 @@ function scan(text, syn) {
   let line = 1;
   let atLineStart = true;
   let indent = 0;
-  let heredocs = [];
+  const shellFrames = syn.heredoc ? [{ doubleQuoted: false, parens: 0, heredocs: [] }] : null;
+  const shellSeparator = /[\s;|&()]/;
+  let shellWordEnd = -1;
   let scalarIndent = -1;
   const python = syn.python ? pythonStatements(comments) : null;
   const pythonWord = /[\p{ID_Continue}]+/uy;
@@ -230,21 +232,23 @@ function scan(text, syn) {
     }
   };
 
-  const newline = () => {
+  const newline = (heredocs) => {
     if (python) python.newline();
     i++;
     line++;
     atLineStart = true;
     indent = 0;
-    for (const doc of heredocs) {
-      let open = true;
-      skipLinesWhile((row) => {
-        if (!open) return false;
-        if ((doc.dash ? row.replace(/^\t+/, "") : row) === doc.word) open = false;
-        return true;
-      });
+    if (heredocs) {
+      for (const doc of heredocs) {
+        let open = true;
+        skipLinesWhile((row) => {
+          if (!open) return false;
+          if ((doc.dash ? row.replace(/^\t+/, "") : row) === doc.word) open = false;
+          return true;
+        });
+      }
+      heredocs.length = 0;
     }
-    heredocs = [];
     if (scalarIndent >= 0) {
       const parent = scalarIndent;
       scalarIndent = -1;
@@ -357,14 +361,61 @@ function scan(text, syn) {
 
   while (i < n) {
     const ch = text[i];
-    if (ch === "\n") { newline(); continue; }
-    if (atLineStart && (ch === " " || ch === "\t" || ch === "\r")) { if (ch === " ") indent++; i++; continue; }
     const prev = i > 0 ? text[i - 1] : "\n";
+    const frame = shellFrames?.[shellFrames.length - 1];
+    if (frame) {
+      if (ch === "\\") {
+        if (text[i + 1] === "\n") {
+          line++;
+          if (shellWordEnd === i || !shellSeparator.test(prev)) shellWordEnd = i + 2;
+        } else {
+          shellWordEnd = i + 2;
+        }
+        i += 2;
+        atLineStart = false;
+        continue;
+      }
+      if (text.startsWith("$(", i) && text[i + 2] !== "(") {
+        shellFrames.push({ doubleQuoted: false, parens: 1, heredocs: [] });
+        i += 2;
+        atLineStart = false;
+        continue;
+      }
+      if (ch === '"') {
+        frame.doubleQuoted = !frame.doubleQuoted;
+        i++;
+        atLineStart = false;
+        continue;
+      }
+      if (frame.doubleQuoted) {
+        if (ch === "\n") line++;
+        i++;
+        continue;
+      }
+      if (frame.parens > 0) {
+        if (ch === "(") frame.parens++;
+        if (ch === ")") frame.parens--;
+        if (frame.parens === 0) {
+          shellFrames.pop();
+          if (frame.heredocs.length) {
+            const outer = shellFrames[shellFrames.length - 1];
+            outer.heredocs = outer.heredocs.concat(frame.heredocs);
+          }
+          i++;
+          shellWordEnd = i;
+          atLineStart = false;
+          continue;
+        }
+      }
+    }
+    const heredocs = frame?.heredocs;
+    if (ch === "\n") { newline(heredocs); continue; }
+    if (atLineStart && (ch === " " || ch === "\t" || ch === "\r")) { if (ch === " ") indent++; i++; continue; }
     if (syn.line && text.startsWith(syn.line, i)) { lineComment(i); continue; }
     if (syn.block && text.startsWith("/*", i)) { blockComment(i); continue; }
     if (syn.hash && ch === "#") {
       const ok = syn.hash === "any" ||
-        (syn.hash === "word" && /[\s;|&()]/.test(prev)) ||
+        (syn.hash === "word" && shellWordEnd !== i && shellSeparator.test(prev)) ||
         (syn.hash === "space" && /\s/.test(prev));
       if (ok) { lineComment(i); continue; }
     }
@@ -421,7 +472,7 @@ function scan(text, syn) {
       continue;
     }
     if (ch === "\\" && !syn.hash) { i += 2; atLineStart = false; continue; }
-    if (syn.heredoc && text.startsWith("<<", i) && text[i + 2] !== "<") {
+    if (heredocs && text.startsWith("<<", i) && text[i + 2] !== "<") {
       const doc = /^<<(-?)[ \t]*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\2/.exec(text.slice(i, i + 200));
       if (doc) { heredocs.push({ dash: doc[1] === "-", word: doc[3] }); i += doc[0].length; atLineStart = false; continue; }
     }
