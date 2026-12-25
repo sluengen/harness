@@ -175,6 +175,13 @@ def test_shell_substitution_can_close_before_the_heredoc_body() -> None:
     assert found == [{"line": 4, "text": "a real comment"}]
 
 
+@pytest.mark.parametrize("command", ["cat <<<word", "echo $((1<<n))", " ((1<<n)) "])
+def test_shell_substitution_distinguishes_heredoc_openers(command: str) -> None:
+    after = f'x="$({command})"\n# a real comment\n'
+    (found,) = _detect([("run.bash", "", after)])
+    assert found == [{"line": 2, "text": "a real comment"}]
+
+
 def test_python_docstrings_without_references_pass() -> None:
     """A docstring can state the contract."""
     after = 'def f():\n    """Say what f is."""\n    return 1\n'

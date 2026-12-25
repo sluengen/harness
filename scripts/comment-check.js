@@ -212,7 +212,9 @@ function scan(text, syn) {
   let line = 1;
   let atLineStart = true;
   let indent = 0;
-  const shellFrames = syn.heredoc ? [{ doubleQuoted: false, parens: 0, heredocs: [] }] : null;
+  const shellFrames = syn.heredoc
+    ? [{ doubleQuoted: false, parens: 0, arithmetic: false, heredocs: [] }]
+    : null;
   const shellSeparator = /[\s;|&()]/;
   let shellWordEnd = -1;
   let scalarIndent = -1;
@@ -375,9 +377,13 @@ function scan(text, syn) {
         atLineStart = false;
         continue;
       }
-      if (text.startsWith("$(", i) && text[i + 2] !== "(") {
-        shellFrames.push({ doubleQuoted: false, parens: 1, heredocs: [] });
-        i += 2;
+      const expansion = ch === "$" && text[i + 1] === "(";
+      const arithmeticCommand = ch === "(" && text[i + 1] === "(" &&
+        !frame.doubleQuoted && !frame.arithmetic && shellSeparator.test(prev);
+      if (expansion || arithmeticCommand) {
+        const arithmetic = arithmeticCommand || text[i + 2] === "(";
+        shellFrames.push({ doubleQuoted: false, parens: arithmetic ? 2 : 1, arithmetic, heredocs: [] });
+        i += expansion && arithmetic ? 3 : 2;
         atLineStart = false;
         continue;
       }
@@ -413,7 +419,7 @@ function scan(text, syn) {
     if (atLineStart && (ch === " " || ch === "\t" || ch === "\r")) { if (ch === " ") indent++; i++; continue; }
     if (syn.line && text.startsWith(syn.line, i)) { lineComment(i); continue; }
     if (syn.block && text.startsWith("/*", i)) { blockComment(i); continue; }
-    if (syn.hash && ch === "#") {
+    if (syn.hash && ch === "#" && !frame?.arithmetic) {
       const ok = syn.hash === "any" ||
         (syn.hash === "word" && shellWordEnd !== i && shellSeparator.test(prev)) ||
         (syn.hash === "space" && /\s/.test(prev));
@@ -472,7 +478,8 @@ function scan(text, syn) {
       continue;
     }
     if (ch === "\\" && !syn.hash) { i += 2; atLineStart = false; continue; }
-    if (heredocs && text.startsWith("<<", i) && text[i + 2] !== "<") {
+    if (heredocs && !frame.arithmetic && text.startsWith("<<", i)) {
+      if (text[i + 2] === "<") { i += 3; atLineStart = false; continue; }
       const doc = /^<<(-?)[ \t]*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\2/.exec(text.slice(i, i + 200));
       if (doc) { heredocs.push({ dash: doc[1] === "-", word: doc[3] }); i += doc[0].length; atLineStart = false; continue; }
     }
