@@ -384,6 +384,44 @@ def test_the_gate_reads_committed_head_not_the_working_tree(tmp_path: Path) -> N
     assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
+@pytest.mark.parametrize("state", ["unstaged", "staged", "untracked"])
+def test_the_gate_warns_about_local_edits_excluded_from_its_scan(
+    tmp_path: Path, state: str
+) -> None:
+    repo = _repo(tmp_path)
+    warning = "warning: local changes matching the pathspec were excluded from the scan"
+    args = ("--", "*.py")
+    clean = _gate(repo, *args)
+    assert clean.returncode == 0, clean.stdout + clean.stderr
+    assert warning not in clean.stdout
+
+    path = repo / ("new.py" if state == "untracked" else "app.py")
+    edit = "a = 1\n# describes the assignment\n"
+    path.write_text(edit, encoding="utf-8")
+    if state == "staged":
+        _git(repo, "add", path.name)
+
+    local = _gate(repo, *args)
+    assert local.returncode == 0, local.stdout + local.stderr
+    assert warning in local.stdout
+    assert "0 files changed, 0 checked" in local.stdout
+    assert f"{path.name}:2:" not in local.stdout
+
+    _commit(repo, {path.name: edit}, "add comment")
+    committed = _gate(repo, *args)
+    assert committed.returncode == 1, committed.stdout + committed.stderr
+    assert warning not in committed.stdout
+    assert f"{path.name}:2: describes the assignment" in committed.stdout
+
+
+def test_the_gate_ignores_local_edits_outside_its_pathspec(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    (repo / "app.py").write_text("# local comment\n", encoding="utf-8")
+    proc = _gate(repo, "--", ".", ":(exclude)app.py")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "warning:" not in proc.stdout
+
+
 def test_the_range_starts_at_the_merge_base(tmp_path: Path) -> None:
     """A comment the integration branch gained after the branch point is not the candidate's."""
     repo = _repo(tmp_path)

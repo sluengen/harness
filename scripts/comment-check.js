@@ -664,6 +664,12 @@ function main(argv) {
   );
   const diff = git(root, ["diff", "--name-status", "-z", "-M", mergeBase, "HEAD", "--", ...pathspecs]);
   if (diff.status !== 0) return stop("git diff over the range failed");
+  const local = git(root, ["--no-optional-locks", "status", "--porcelain=v1", "--untracked-files=normal", "--", ...pathspecs]);
+  if (local.status !== 0) {
+    process.stdout.write("comment-check: warning: could not determine whether local changes were excluded from the scan\n");
+  } else if (local.stdout) {
+    process.stdout.write("comment-check: warning: local changes matching the pathspec were excluded from the scan\n");
+  }
   const fields = diff.stdout.split("\0").filter((f, k, all) => k < all.length - 1 || f);
   const findings = [];
   const unchecked = new Set();
