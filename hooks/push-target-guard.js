@@ -100,8 +100,8 @@ function declaredBranches(top) {
  * destination half of `src:dst`), and strip a `refs/heads/` prefix. Options and
  * the remote name fall out on their own — they match no declared branch.
  */
-function targets(command) {
-  const tokens = String(command).split(/\s+/).filter(Boolean);
+function targetsOnLine(line) {
+  const tokens = line.split(/\s+/).filter(Boolean);
   const found = [];
   for (let i = 0; i < tokens.length; i += 1) {
     if (tokens[i] !== "push") continue;
@@ -119,6 +119,11 @@ function targets(command) {
     }
   }
   return found;
+}
+
+function targets(command) {
+  const logicalLines = String(command).replace(/(\\\\)|\\\n/g, "$1").split("\n");
+  return logicalLines.flatMap(targetsOnLine);
 }
 
 function main() {

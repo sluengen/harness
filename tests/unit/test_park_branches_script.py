@@ -471,3 +471,69 @@ def test_a_malformed_ticket_key_is_a_usage_error(tmp_path: Path, key: str) -> No
     assert stdout == ""
     assert "--ticket-key" in stderr
     assert "unknown argument" not in stderr
+
+
+@pytest.mark.parametrize(
+    ("tracker", "slug", "key", "code", "case"),
+    [
+        ("linear", "fix-cAl-12-docs", "CAL", 2, "id-named"),
+        ("linear", "fix.cal-12_notes", "CAL", 2, "id-named"),
+        ("linear", "CAL-12", "CAL", 2, "id-named"),
+        ("linear", "bump-node-24", "CAL", 0, "valid-name"),
+        ("linear", "recal-7-fix", "CAL", 0, "valid-name"),
+        ("linear", "fix-cal-12a", "CAL", 0, "valid-name"),
+        ("linear", "docs", None, 2, "no-ticket-key"),
+        ("github", "fix-cal-12-docs", None, 0, "valid-name"),
+        ("none", "fix-cal-12-docs", None, 0, "valid-name"),
+        (None, "fix-cal-12-docs", None, 0, "valid-name"),
+    ],
+)
+def test_check_name_uses_the_train_rule_without_a_remote(
+    tmp_path: Path, tracker: str | None, slug: str, key: str | None, code: int, case: str
+) -> None:
+    _git(tmp_path, "init", "-q", "-b", "dev")
+    if tracker is not None:
+        (tmp_path / "harness.yaml").write_text(f"tracker: {tracker}\n")
+    branch = f"park/20261211T010000Z-{slug}"
+    key_args = ("--ticket-key", key) if key is not None else ()
+
+    actual, payload, _, stderr = _run(tmp_path, "--check-name", branch, *key_args)
+
+    assert actual == code, stderr
+    assert payload["case"] == case
+    assert payload["branch"] == branch
+    if case == "id-named":
+        assert "remove the ticket ID from the slug" in payload["reason"]
+    elif case == "no-ticket-key":
+        assert "--ticket-key" in payload["reason"]
+
+
+def test_check_name_refuses_an_unreadable_tracker(tmp_path: Path) -> None:
+    _git(tmp_path, "init", "-q", "-b", "dev")
+    (tmp_path / "harness.yaml").write_text("tracker:\n")
+
+    code, payload, _, stderr = _run(tmp_path, "--check-name", "park/20261211T010000Z-docs")
+
+    assert code == 2, stderr
+    assert payload["case"] == "unreadable-tracker"
+    assert "harness.yaml" in payload["sources"]
+    assert payload["reason"]
+
+
+@pytest.mark.parametrize(
+    ("args", "diagnostic"),
+    [
+        (("--check-name", "park/"), "park/<name>"),
+        (("--check-name", "park/a", "--check-name", "park/b"), "given twice"),
+        (("--check-name", "park/a", "--remote", "origin"), "--remote"),
+        (("--check-name", "park/a", "--expect", f"park/a={'a' * 40}"), "--expect"),
+    ],
+)
+def test_check_name_rejects_invalid_invocations(
+    tmp_path: Path, args: tuple[str, ...], diagnostic: str
+) -> None:
+    code, _, stdout, stderr = _run(tmp_path, *args)
+
+    assert code == 64
+    assert stdout == ""
+    assert diagnostic in stderr

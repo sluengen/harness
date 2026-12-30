@@ -1,7 +1,7 @@
 ---
 feature: plugin-surface
 status: implemented
-last_updated: 2026-12-17
+last_updated: 2026-12-30
 ---
 
 # The plugin surface
@@ -660,6 +660,10 @@ dead files, not a red gate (#629).
   the repo declares under `branches:`, read through the shared reader, and lets it
   through. It reads the intercepted call, the working directory git resolves for it,
   and the declaration — no marker, no ref state, no verdict.
+  `targets()` joins backslash–newline continuations before scanning each logical
+  line for push operands. A newline after an escaped backslash ends the scan for
+  that line. `tests/unit/test_push_target_guard_line_boundaries.py` exercises the
+  advisory through the hook entry point.
 - `prompt-guard.js` advises on injection-shaped writes.
 - `comment-guard.js` (PreToolUse: `Write`|`Edit`, and Codex's `apply_patch`) **warns**
   when an edit adds a comment outside the keep-list, naming paths and line numbers
@@ -6684,6 +6688,7 @@ Held by direct review (ADR 0019) for AC-1 and AC-3, and by one use-probe for AC-
 - **Shell command substitutions** (#882). `scan` gives each `$()` its own quote state, parenthesis depth, and pending heredocs. Closing the substitution restores the enclosing context. Escapes preserve physical line numbering, while arithmetic frames and `<<<` keep shifts and here-strings out of the heredoc queue. The shell fixtures in `tests/unit/test_comment_check_script.py` hold the detector behavior. `tests/unit/test_comment_check_copy_runs_standalone.py` checks both ticket examples through the CLI and the stamped `.cjs` copy refreshed by `/harness:hydrate`.
 - **The keep-list** uses `exempt()`, `DIRECTIVE` and `LICENCE`. It keeps leading `external:`, tool directives, licence text and banners, the opening shebang and a Python coding cookie. Doc comments and Python docstrings also pass unless an unmatched line carries a ticket, decision or criterion reference outside the excluded path, qualified issue and standards forms.
 - **Gate mode** is the same file run as a command, recorded under *Interface surface*. The range is the merge base of `HEAD` and the base, to `HEAD`, read from committed objects only, so an uncommitted edit is not in it, and a rename compares against the old path. The base defaults to `branches.integration` through `harness-config.js`'s `declaredBranches`, taking `origin/<branch>` where it resolves and the local branch otherwise. An undeclared branch, an unresolvable ref, no merge base, or a directory outside a work tree each exit 2 with the reason, never 0.
+- **Local scope diagnostic.** After the committed range resolves, gate mode runs `git status` with the scan's pathspecs. It warns on stdout about excluded local changes if Git reports staged, unstaged, or non-ignored untracked changes. A failed status lookup warns that local scope could not be determined. The committed scan determines the findings and exit status. `test_the_gate_warns_about_local_edits_excluded_from_its_scan` and `test_the_gate_ignores_local_edits_outside_its_pathspec` exercise the diagnostic in `tests/unit/test_comment_check_script.py`.
 - **`scripts/verify.sh`** runs `node scripts/comment-check.js --repo . -- . ':(exclude)templates/'` as its first stage after the preflight probes. Templates are excluded because their comments are documentation a consumer receives. Exit 2 becomes the reserved 97, and any other non-zero exit is the gate's own exit.
 - **The hook**, `hooks/comment-guard.js`, tag `[COMMENT-GUARD]`, is the fourth `Write|Edit` entry in `hooks/hooks.json`. `Write` compares the file on disk, or nothing, with `content`. `Edit` applies `old_string` to `new_string` on the disk text, honouring `replace_all`, and falls back to the two fragments where the file or the old text is absent. A Codex `apply_patch` reads each `Add File` from its `+` lines and applies each `Update File` hunk to the file on disk, falling back to the hunk's own old and new lines where one does not apply. The warning names at most five `path:line` locations and a count of the rest, never comment text, then the keep-list and `FIXES`, inside `hookSpecificOutput.additionalContext`. It never refuses. It loads the detector inside a function, so a hook copied without `scripts/` fails open loudly, as do an unparseable payload and a crash. The repo's `.claude/settings.json` and `settings/harness.json` do not wire it a second time.
 - **`/harness:hydrate`** step 9, after *`verify.sh` is the repository's own*, offers the one line with `<plugin-root>` resolved to where the host installed the plugin, states its exit codes and that it needs the plugin on the host running the gate, and reports whether the operator added or declined it. It writes nothing into the consumer's gate.
@@ -7157,6 +7162,42 @@ candidate's worktree after merging the integration branch and before dispatching
 the reviewer. The install gives the reviewer the dependencies declared by the
 merged tree. The sequence follows the change spec and is checked by direct prose
 review.
+
+### #885 — Ticketless park branch names are checked before push
+
+The *Parked* instructions in `AGENTS.md` and `templates/spine.md` require
+writers to run `scripts/park-branches.js --check-name` with the exact push
+destination and require exit 0 before pushing. Writers on Linear resolve and
+pass the team key through the tracker. An `id-named` refusal tells the writer
+to remove the ID from the slug and check the replacement.
+
+The local command reads the checkout's tracker declaration and uses the
+train's whole-ID predicate without reading remote refs. It returns JSON for
+success and operational refusals. Usage errors exit 64 and write to stderr.
+`tests/unit/test_park_branches_script.py` holds the local and listing
+contracts. Both *Parked* instructions follow the change spec.
+
+**Version class.** Major, `43.0.0`. The CLI accepts `--check-name`, which
+previously returned an unknown-argument error.
+
+### #888 — Skills dispatch general-purpose agents
+
+Under *Roles* in the spine, only independent review keeps a native profile
+(`agents/reviewer.md`). Claude Code takes the other roles’ models and effort
+from the dispatching skill. Other hosts omit both. General-purpose agents
+inherit session tools, so their briefs set the limits on writes.
+
+`skills/build/SKILL.md` gives the architect the verified, idle builder checkout
+to read without a shell. The dev takes the named commit in a separate worktree.
+The steward in `skills/assess/SKILL.md` and the read-only audit in
+`skills/hydrate/SKILL.md` step 12 share the caller’s checkout.
+
+The Claude Code dispatch probes on #888 followed the design.
+`tests/unit/test_spine_template_parity.py` and
+`tests/unit/test_landing_page_inventory.py` cover spine and inventory drift.
+
+**Version class.** Major, covered by `43.0.0`. Direct calls to the removed
+Claude Code profiles no longer resolve.
 
 ## Cross-references
 

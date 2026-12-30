@@ -18,14 +18,6 @@ live in a skill; an agent file is a runtime profile* records why.
 resolves on both hosts. A path does not: the body is read in a consuming repo's
 workspace, by Claude Code as the agent's prompt and by Codex at the head of a
 built-in agent's brief (the spine's *Roles* bullet), and that workspace has no
-`skills/` tree. A reference file is named relative to its skill, as in "`references/audit.md`
-in the `hydrate` skill".
+`skills/` tree.
 
-**`skills:` lists the skill the body names, namespaced `harness:<skill>`.** The
-host injects that skill's `SKILL.md` into the role at start, so a role that never
-opens the skill still holds it. A name that does not resolve is skipped with a
-debug-log warning and nothing else, so a new entry is checked by dispatching the
-role and asking for a line of the skill it was not told to read. A skill
-carrying `disable-model-invocation: true` cannot be preloaded, so a role whose
-skill is one of those carries no `skills:` and its dispatcher hands it the path:
-`harness-audit` follows a reference in `hydrate`, and hydrate step 12 says so.
+**`skills:` preloads `harness:review-discipline` for the reviewer.** Check a preload change by asking the reviewer for a line of the skill it was never told to open. An unresolved name produces only a debug warning.

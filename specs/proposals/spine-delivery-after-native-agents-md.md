@@ -35,7 +35,7 @@ Fixture C is the finding. A developer keeping personal uncommitted notes in `CLA
 | `tests/unit/test_plugin_version_script.py` — three tests pinning the copy as a version home | ~67 lines |
 | `scripts/plugin-version.js` — the `CLAUDE.md` candidate and the eight-line comment earning it | 9 lines |
 | `skills/hydrate/SKILL.md` step 12 — the derivation, its four states and the mandatory overwrite report; the longest step in a 113-line skill | ~3.5 kB |
-| `agents/harness-audit.md` — *The derived copy* check | 4 lines |
+| Hydration audit (now `skills/hydrate/references/audit.md`) — *The derived copy* check | 4 lines |
 | `scripts/harness-config.js` — `CLAUDE.md` in `SOURCES` | 1 entry |
 | `specs/features/plugin-surface.md` — *The host copy*, *The boundary marker*, the five-homes count | ~6 paragraphs |
 
@@ -114,7 +114,7 @@ The four-dimension test fires on **blast** (the shape reaches hydration, the aud
 Filed 2026-09-21. Issues created, lanes labelled, dependencies declared (#706 and #707 both blocked by #705) and #705 held with `input`. **Board placement and priority are unset**: Projects v2 is GraphQL-only and every `gh project` write from this session returned `unknown owner type`, so the three filings are incomplete under `tracker` → *`create`* until a session with GraphQL sets Status and Priority.
 
 1. **[#705](https://github.com/sluengen/harness/issues/705) — Record the decision and land the shape** — amend ADR 0021 with the new option set, the probe evidence, the chosen delivery and the split rule from *Target outcome*; land this repo's own `CLAUDE.md` as `@AGENTS.md` plus the *Claude Code deltas* and nothing else; update the *Repo principles* bullet that counts three `spine:generated` markers. `assurance:complex` (a contract change and a consequential decision). **Held with `input`.**
-2. **[#706](https://github.com/sluengen/harness/issues/706) — Retire the derivation from the shipped surface** — `skills/hydrate/SKILL.md` step 12 collapses to write-once-if-absent-never-rewrite; `agents/harness-audit.md` loses *The derived copy*; the `<!-- spine:copy:end -->` marker retires with it. `assurance:simple`. Depends on 1.
+2. **[#706](https://github.com/sluengen/harness/issues/706) — Retire the derivation from the shipped surface** — `skills/hydrate/SKILL.md` step 12 collapses to write-once-if-absent-never-rewrite; the hydration audit loses *The derived copy*; the `<!-- spine:copy:end -->` marker retires with it. `assurance:simple`. Depends on 1.
 3. **[#707](https://github.com/sluengen/harness/issues/707) — Retire the guard and the version home** — delete the second correspondence in `tests/unit/test_spine_template_parity.py` (lines 755–1201), the `CLAUDE.md` candidate in `scripts/plugin-version.js` and its three tests, and the `SOURCES` entry in `scripts/harness-config.js`; five version homes become four. `assurance:simple`. Depends on 1; independent of 2, so the two run in parallel.
 
 ## Risks / unknowns

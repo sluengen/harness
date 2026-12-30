@@ -548,7 +548,7 @@ def test_the_hero_surface_counts_match_the_tracked_tree() -> None:
     observed = {
         kind.rstrip("s"): int(count)
         for count, kind in re.findall(
-            r"<li><b>(\d+)</b> (commands|skills|agents|hooks)</li>", hero
+            r"<li><b>(\d+)</b> (commands|skills|agents?|hooks)</li>", hero
         )
     }
     expected = {kind: len(units) for kind, units in tree_units().items()}

@@ -19,14 +19,9 @@ this host alone.
   wiring. Permissions and the unattended authorisations live in
   `settings/harness.json` as narrow `permissions.allow` rules: the host ignores
   `autoMode` in project settings and drops `Bash(*)` in auto mode.
-- **Sub-agents.** Each role in `agents/` is a native agent here, so its `tools`,
-  `isolation`, `model`, `effort` and `skills:` all apply. The spine's *Roles*
-  bullet is what a host without plugin agents does instead.
-  **Skills and agents are addressed differently, and only one is namespaced:** a
-  plugin skill invokes as `/harness:<name>`, while an agent is dispatched by bare
-  name in a flat list beside the host's own and beside whatever a consuming repo
-  defines. So a skill needs no `harness-` prefix and an agent may earn one; the
-  awkward `/harness:harness-<name>` only arises from confusing the two.
+- **Sub-agents.** Dispatch `reviewer` by bare name to load its native profile.
+  For general-purpose agents, pass the model and effort from the dispatching
+  skill. Omit isolation for a shared checkout.
 - **Proposal renderings.** `/propose` step 3 hands over a shareable rendering
   alongside the spec file, and here that rendering is an **Artifact**, so the
   operator reads and decides against it in the session instead of opening a path
