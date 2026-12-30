@@ -7158,6 +7158,23 @@ the reviewer. The install gives the reviewer the dependencies declared by the
 merged tree. The sequence follows the change spec and is checked by direct prose
 review.
 
+### #885 — Ticketless park branch names are checked before push
+
+The *Parked* instructions in `AGENTS.md` and `templates/spine.md` require
+writers to run `scripts/park-branches.js --check-name` with the exact push
+destination and require exit 0 before pushing. Writers on Linear resolve and
+pass the team key through the tracker. An `id-named` refusal tells the writer
+to remove the ID from the slug and check the replacement.
+
+The local command reads the checkout's tracker declaration and uses the
+train's whole-ID predicate without reading remote refs. It returns JSON for
+success and operational refusals. Usage errors exit 64 and write to stderr.
+`tests/unit/test_park_branches_script.py` holds the local and listing
+contracts. Both *Parked* instructions follow the change spec.
+
+**Version class.** Major, `43.0.0`. The CLI accepts `--check-name`, which
+previously returned an unknown-argument error.
+
 ## Cross-references
 
 - `specs/harness-assumptions.md` — one row per hook, script, skill and agent: what it assumes the model cannot do, and the test that would retire it. Read at every model or host release.
