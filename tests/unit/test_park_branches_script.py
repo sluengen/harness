@@ -491,7 +491,7 @@ def test_a_malformed_ticket_key_is_a_usage_error(tmp_path: Path, key: str) -> No
 def test_check_name_uses_the_train_rule_without_a_remote(
     tmp_path: Path, tracker: str | None, slug: str, key: str | None, code: int, case: str
 ) -> None:
-    _git(tmp_path, "init", "-q")
+    _git(tmp_path, "init", "-q", "-b", "dev")
     if tracker is not None:
         (tmp_path / "harness.yaml").write_text(f"tracker: {tracker}\n")
     branch = f"park/20261211T010000Z-{slug}"
@@ -509,7 +509,7 @@ def test_check_name_uses_the_train_rule_without_a_remote(
 
 
 def test_check_name_refuses_an_unreadable_tracker(tmp_path: Path) -> None:
-    _git(tmp_path, "init", "-q")
+    _git(tmp_path, "init", "-q", "-b", "dev")
     (tmp_path / "harness.yaml").write_text("tracker:\n")
 
     code, payload, _, stderr = _run(tmp_path, "--check-name", "park/20261211T010000Z-docs")
