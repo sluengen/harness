@@ -12,6 +12,11 @@
  *
  *     park-branches.js [--repo <dir>] [--remote <name>] [--ticket-key <KEY>]
  *                      [--expect park/<name>=<sha>]…
+ *     park-branches.js --check-name park/<name> [--repo <dir>] [--ticket-key <KEY>]
+ *
+ * `--check-name` checks the writer's destination locally before push. It
+ * returns `valid-name` at exit 0 or an actionable refusal at exit 2 without
+ * reading remote refs. A Linear checkout needs the team key in either mode.
  *
  * The integration branch is `branches.integration` in `harness.yaml`, read
  * through `harness-config.js`. `--remote` defaults to `origin`. The call makes
@@ -47,10 +52,11 @@
  *
  * Exit codes:
  *
- *   0  answered            `listed`, an empty list and any state included
+ *   0  answered            `valid-name` or `listed` (any state or empty list)
  *   2  refusal             `not-a-work-tree`, `unreadable-branches`,
  *                          `no-integration-branch`, `integration-absent`,
- *                          `shallow`, `no-ticket-key`
+ *                          `shallow`, `no-ticket-key`, `unreadable-tracker`,
+ *                          `id-named` (check mode)
  *   3  could not run       stderr only
  *   64 usage               stderr only
  *
@@ -94,10 +100,10 @@ function must(cwd, args) {
 }
 
 function parse(argv) {
-  const options = { remote: "origin", expect: new Map() };
+  const options = { expect: new Map() };
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i];
-    if (flag !== "--repo" && flag !== "--remote" && flag !== "--expect" && flag !== "--ticket-key") {
+    if (!["--repo", "--remote", "--expect", "--ticket-key", "--check-name"].includes(flag)) {
       throw new Usage(`unknown argument ${flag}`);
     }
     const value = argv[i + 1];
@@ -109,9 +115,18 @@ function parse(argv) {
       if (!TEAM_KEY.test(value)) throw new Usage(`--ticket-key ${JSON.stringify(value)}: give the team key alone, as CAL`);
       if (options.ticketKey !== undefined) throw new Usage("--ticket-key given twice");
       options.ticketKey = value;
+    } else if (flag === "--check-name") {
+      if (options.checkName !== undefined) throw new Usage("--check-name given twice");
+      if (!value.startsWith(PREFIX) || value.length === PREFIX.length) {
+        throw new Usage("--check-name needs a branch in park/<name> form");
+      }
+      options.checkName = value;
     } else expectation(options.expect, value);
   }
-  return { ...options, repo: path.resolve(options.repo ?? process.cwd()) };
+  if (options.checkName !== undefined && (options.remote !== undefined || options.expect.size)) {
+    throw new Usage("--check-name cannot be combined with --remote or --expect");
+  }
+  return { ...options, remote: options.remote ?? "origin", repo: path.resolve(options.repo ?? process.cwd()) };
 }
 
 function expectation(expect, value) {
@@ -184,6 +199,34 @@ function idNamed(branch, key) {
   return run.test(branch.slice(PREFIX.length));
 }
 
+function checkName(top, branch, key) {
+  const sources = new Set();
+  const { tracker } = config().declaredTracker(top, (source) => sources.add(path.relative(top, source)));
+  if (sources.size) {
+    return refusal(2, {
+      case: "unreadable-tracker",
+      branch,
+      sources: [...sources],
+      reason: "fix the tracker configuration in the listed sources and check the branch name again",
+    });
+  }
+  if (key === undefined && tracker === "linear") {
+    return refusal(2, {
+      case: "no-ticket-key",
+      branch,
+      reason: "resolve the Linear team key and pass --ticket-key <TEAM>",
+    });
+  }
+  if (key !== undefined && idNamed(branch, key)) {
+    return refusal(2, {
+      case: "id-named",
+      branch,
+      reason: "remove the ticket ID from the slug and check the new branch name",
+    });
+  }
+  return { code: 0, payload: { case: "valid-name", branch } };
+}
+
 function onIntegration(top, commit, integrationCommit) {
   const result = git(top, ["merge-base", "--is-ancestor", commit, integrationCommit]);
   if (result.status === 0) return true;
@@ -200,6 +243,7 @@ function run(options) {
       reason: "the directory is not inside a git checkout, so there is no harness.yaml to read",
     });
   }
+  if (options.checkName !== undefined) return checkName(top, options.checkName, options.ticketKey);
   const unreadable = [];
   const branches = config().declaredBranches(top, (source) => unreadable.push(path.relative(top, source)));
   if (unreadable.length) {
