@@ -1,7 +1,7 @@
 ---
 feature: plugin-surface
 status: implemented
-last_updated: 2026-12-17
+last_updated: 2026-12-30
 ---
 
 # The plugin surface
@@ -7179,6 +7179,25 @@ contracts. Both *Parked* instructions follow the change spec.
 
 **Version class.** Major, `43.0.0`. The CLI accepts `--check-name`, which
 previously returned an unknown-argument error.
+
+### #888 — Skills dispatch general-purpose agents
+
+Under *Roles* in the spine, only independent review keeps a native profile
+(`agents/reviewer.md`). Claude Code takes the other roles’ models and effort
+from the dispatching skill. Other hosts omit both. General-purpose agents
+inherit session tools, so their briefs set the limits on writes.
+
+`skills/build/SKILL.md` gives the architect the verified, idle builder checkout
+to read without a shell. The dev takes the named commit in a separate worktree.
+The steward in `skills/assess/SKILL.md` and the read-only audit in
+`skills/hydrate/SKILL.md` step 12 share the caller’s checkout.
+
+The Claude Code dispatch probes on #888 followed the design.
+`tests/unit/test_spine_template_parity.py` and
+`tests/unit/test_landing_page_inventory.py` cover spine and inventory drift.
+
+**Version class.** Major, covered by `43.0.0`. Direct calls to the removed
+Claude Code profiles no longer resolve.
 
 ## Cross-references
 
