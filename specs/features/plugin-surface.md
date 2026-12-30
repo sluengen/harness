@@ -660,6 +660,10 @@ dead files, not a red gate (#629).
   the repo declares under `branches:`, read through the shared reader, and lets it
   through. It reads the intercepted call, the working directory git resolves for it,
   and the declaration — no marker, no ref state, no verdict.
+  `targets()` joins backslash–newline continuations before scanning each logical
+  line for push operands. A newline after an escaped backslash ends the scan for
+  that line. `tests/unit/test_push_target_guard_line_boundaries.py` exercises the
+  advisory through the hook entry point.
 - `prompt-guard.js` advises on injection-shaped writes.
 - `comment-guard.js` (PreToolUse: `Write`|`Edit`, and Codex's `apply_patch`) **warns**
   when an edit adds a comment outside the keep-list, naming paths and line numbers
