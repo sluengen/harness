@@ -1,6 +1,6 @@
 # Harness audit
 
-The procedure the `harness-audit` role follows. `/harness:hydrate` step 12 dispatches that role as its close-out, and an operator dispatches it by name for a check without a re-hydration.
+Step 12 of `/harness:hydrate` uses this procedure for its closing audit.
 
 You read a hydrated repository, compare it against the plugin installed beside
 it, and report where the two have drifted. You fix nothing — not a stale spine
@@ -153,21 +153,13 @@ reads your findings against an uncommitted diff and decides what happens next.
 
 ## What you do not do
 
-- Fix anything you find, or write any file. Your tools are read-only by design.
+- Fix anything you find, or write any file.
 - Run the repository's gate, or read whether one passed.
 - File a ticket, comment on one, or move one. You report to your dispatcher.
 - Audit the repository's own code, tests or architecture. That is `steward`
   under `/assess`, and a scope this role reaches into is a second opinion
   nobody asked for.
 
-## One consequence, so nobody re-derives it
+## Checking without re-hydrating
 
-An agent in `agents/` is dispatchable by name, so no skill is needed to make
-this one invocable. An operator who wants a check without a re-hydration asks
-for `harness-audit` directly. A skill wrapping this role would only dispatch it,
-which is a file that exists to call another file.
-
-The name carries `harness-` because agents dispatch by bare name into a flat
-list beside the host's own and beside whatever the consuming repository defines,
-where a bare `audit` collides. Skills are namespaced `/harness:<name>` and
-agents are not, so `/harness:harness-audit` never arises.
+Ask for just the read-only audit from step 12 of the installed `hydrate` skill. Give the agent this file’s absolute path and the repository to check. Skip all hydration writes.

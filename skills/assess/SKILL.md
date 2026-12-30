@@ -32,7 +32,7 @@ Run code assessments periodically, architecture on demand, and process often eno
 ## Steps
 
 ### 1. Run the steward
-Dispatch the `steward` for the scope. Write a dated report using `templates/assessment.md` and [the finding bar](references/finding-bar.md). Record a clean pass with zero findings.
+Start a general-purpose agent in this checkout without a new worktree (Claude Code uses Opus with high effort). Give the steward the scope and the absolute path to this skill and ask it to follow *One steward, scope selects the standards* using only the supplied context. Write a dated report using `templates/assessment.md` and [the finding bar](references/finding-bar.md). Record a clean pass with zero findings.
 
 Start with attributable CI or gate logs and bounded probes. Record the commit, distance from base, age, host and scope. Run a fresh gate only to answer a question the existing evidence cannot, and name that question.
 

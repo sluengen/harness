@@ -215,7 +215,7 @@
     <ul class="counts">
       <li><b>9</b> workflows</li>
       <li><b>17</b> skills</li>
-      <li><b>5</b> agents</li>
+      <li><b>1</b> agent</li>
       <li><b>5</b> hooks</li>
       <li><b>1</b> gate</li>
     </ul>
@@ -571,14 +571,10 @@ ask to hydrate Harness</pre>
       </article>
 
       <article class="card inv inv--agents">
-        <h3>Agents <span class="n">5</span></h3>
-        <p>Five roles, one file each in <code>agents/</code>. Claude Code dispatches them natively; Codex starts a built-in agent briefed from the same file.</p>
+        <h3>Agents <span class="n">1</span></h3>
+        <p>Claude Code loads the reviewer profile for independent review. Other roles use general-purpose agents briefed by their skills.</p>
         <ul class="units">
-          <li class="unit" data-unit="agent:dev"><code>dev</code><span>Implementation — test-first, strictly in scope, verified before handoff.</span></li>
           <li class="unit" data-unit="agent:reviewer"><code>reviewer</code><span>The final gate before merge; records what actually shipped on PASS.</span></li>
-          <li class="unit" data-unit="agent:architect"><code>architect</code><span>Data models, contracts, decisions — design artifacts, never code.</span></li>
-          <li class="unit" data-unit="agent:steward"><code>steward</code><span>Periodic health assessment: the cross-file patterns no per-change review sees.</span></li>
-          <li class="unit" data-unit="agent:harness-audit"><code>harness-audit</code><span>Hydration's close-out: reads a hydrated repo and reports drift against the current plugin.</span></li>
         </ul>
 
         <h3 style="margin-top:22px">Hooks <span class="n">5</span></h3>

@@ -243,6 +243,10 @@ Every numbered record, in one place. `AGENTS.md` → *Repo principles* states th
 
 *Decided 2026-11-21.*
 
+*Amended 2026-12-30 (#888).* We now accept the file-free alternative for implementation, design, assessment and hydration audit (P0, P2). Claude Code accepts model, effort and isolation at dispatch. Each skill supplies the procedure previously preloaded and states any limits on inherited tools. The architect reads the idle builder checkout because its isolated profile lacked the shell needed to select the intended commit. The dev retains a separate worktree.
+
+Independent review keeps a native profile (P1). Its tool list excludes connectors and further delegation, though Bash and Write still permit changes. Pinning Opus there preserves the measured first-attempt pass rate (76% versus 64% on Sonnet, see `specs/harness-assumptions.md`) without relying on each dispatcher.
+
 **Context.** Each role's instructions were written twice, in `agents/<role>.md` for Claude Code and `.codex/agents/<role>.toml` for Codex, and held equal by `tests/unit/test_codex_agent_adapters.py`. A Codex plugin manifest carries skills and no agent files, so `/harness:hydrate` vendored the Codex copies into every consuming repo and refreshed them on each run. Most of each body already pointed at a skill. Undecided, every role change stays a two-file edit with a guard and a hydrate step that exist only for the copy.
 
 **Decision.** A role's instructions live in a skill. An agent file holds the role's runtime settings (model, effort, tools, isolation) and one line naming the skill, and nothing a second host would need a copy of. No skill is created per role: content folds into the skill the role already reads. This narrows *A task is command + role + skill + template* above: the role artefact says who runs and with what settings, and the skill says everything else.
